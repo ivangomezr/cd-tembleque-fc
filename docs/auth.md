@@ -8,6 +8,7 @@
 | `jugador` | Account linked to a row of `jugadores` | Everything above + vote MVP **as himself**, only in played matches, for a teammate who took part; see private player notes |
 | `admin` | Assigned from a trusted context | Manage matches, timeline, lineups, stats, squad, league, sponsors, season settings |
 | `superadmin` | Assigned from a trusted context | Admin + create/close seasons + read the activity log |
+| `presidente` | Assigned from a trusted context | Read only: what a player sees + the reasons of training absences. Writes nothing (no admin panel) |
 
 - Identity: **Supabase Auth**. Staff log in with email + password. Players keep the
   "pick your name + PIN" screen: each player has an Auth account with the synthetic email
@@ -65,6 +66,7 @@ node scripts/auth-admin.mjs user entrenador@email.com --role admin --jugador 12 
 node scripts/auth-admin.mjs players --generate     # a PIN for every player without account
 node scripts/auth-admin.mjs player 7 --pin 48151623
 node scripts/auth-admin.mjs role jugador:7 admin   # promote a player
+node scripts/auth-admin.mjs user presidente@email.com --role presidente --generate  # read-only account
 node scripts/auth-admin.mjs disable jugador:7      # ban + remove role
 node scripts/auth-admin.mjs list
 ```
@@ -75,6 +77,7 @@ Without the script (dashboard only): **Authentication › Users › Add user** (
 ```sql
 select asignar_rol_por_email('tu@email.com', 'superadmin');
 select asignar_rol_por_email('jugador-7@jugadores.cdtembleque.app', 'jugador', 7);
+select asignar_rol_por_email('presidente@email.com', 'presidente');
 ```
 
 `asignar_rol*` cannot be executed by `anon` or `authenticated`.

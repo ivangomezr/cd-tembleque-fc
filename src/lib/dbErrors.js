@@ -72,6 +72,13 @@ export const CONSTRAINT_MESSAGES = {
   estadisticas_jugador_id_partido_id_key: 'Ya hay estadísticas de ese jugador en este partido.',
   votos_mvp_partido_id_votante_id_key: 'Ya has votado en este partido.',
   votos_mvp_check: 'No puedes votarte a ti mismo.',
+  // Trainings
+  entrenamientos_fecha_hora_unica: 'Ya hay un entrenamiento ese día a esa hora.',
+  entrenamientos_fijo_unico: 'Ese día del horario fijo ya tiene su entrenamiento.',
+  entrenamientos_lugar_valido: 'El lugar admite como máximo 80 caracteres.',
+  entrenamientos_horario_dia_valido: 'Día de la semana no válido.',
+  entrenamientos_horario_dia_semana_key: 'Ese día ya está en el horario.',
+  entrenamientos_horario_lugar_valido: 'El lugar admite como máximo 80 caracteres.',
   // Sponsors
   patrocinadores_nombre_valido: 'El nombre del patrocinador admite como máximo 80 caracteres.',
   patrocinadores_imagen_url_valida: 'La imagen no es válida. Vuelve a subirla.',

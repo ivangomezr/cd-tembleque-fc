@@ -17,6 +17,7 @@ import {
   validarVoto, textoOk, urlOk, validarFinalistas, exigirFinalistas, validarCapitan,
 } from './validation'
 import { estadoCierre } from './cierre'
+import { planificarSesiones, validarHorario, validarSesion, validarLista, hoyMadrid, fechaCorta } from './entrenamientos'
 
 const USE_SUPABASE = SUPABASE_READY
 
@@ -117,6 +118,9 @@ let _equipos = []      // league teams of the active season
 let _partidosLiga = [] // league fixtures between OTHER teams
 let _temporadaActiva = null
 let _privado = new Map() // jugador_id → estado_desc (members only)
+// Trainings (members only, loaded on demand). motivos: `${entrenamiento_id}-${jugador_id}` → comentario
+const ENTRENOS_VACIO = Object.freeze({ cargado: false, horario: [], sesiones: [], asistencias: [], motivos: new Map() })
+let _entrenos = ENTRENOS_VACIO
 
 let listeners = []
 const notify = () => listeners.forEach((fn) => fn())
@@ -161,6 +165,30 @@ export const JUGADOR_PUBLIC_COLUMNS = 'id, nombre, posicion, dorsal, foto_url, e
 
 const sortEquipos = (list) => [...list].sort((a, b) => a.nombre.localeCompare(b.nombre))
 
+/** Every row of a query, past the 1000-row page limit of the API. */
+async function selectTodo(table, build) {
+  const out = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await build(supabase.from(table).select('*')).range(from, from + 999)
+    if (error) throw dbError('select', table, error)
+    out.push(...(data || []))
+    if (!data || data.length < 1000) return out
+  }
+}
+const motivoKey = (entrenamiento_id, jugador_id) => `${entrenamiento_id}-${jugador_id}`
+
+/** Local mode: what the database triggers and entrenamientos_generar do. */
+function localGenerarEntrenamientos() {
+  const sesiones = load('entrenamientos', [])
+  const conLista = new Set(load('entrenamientos_asistencia', []).map((a) => a.entrenamiento_id))
+  const plan = planificarSesiones(load('entrenamientos_horario', []), sesiones, { hoy: hoyMadrid(), conLista })
+  if (!plan.crear.length && !plan.borrar.length && !plan.actualizar.length) return
+  const cambios = new Map(plan.actualizar.map((a) => [a.id, a]))
+  let rows = sesiones.filter((x) => !plan.borrar.includes(x.id)).map((x) => (cambios.has(x.id) ? { ...x, ...cambios.get(x.id) } : x))
+  for (const c of plan.crear) rows = [...rows, { id: nextId(rows), created_at: new Date().toISOString(), temporada_id: tid(), ...c }]
+  save('entrenamientos', rows)
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Public store
 // ─────────────────────────────────────────────────────────────────────────────
@@ -178,6 +206,7 @@ export const store = {
   getPartidosLiga: () => [..._partidosLiga],
   getTemporadaActiva: () => _temporadaActiva,
   getStatsPartido: (partido_id) => _stats.filter((s) => s.partido_id === partido_id),
+  getEntrenamientos: () => _entrenos,
 
   /** Crest of a league team by name (used for rivals without an uploaded crest). */
   crestFor(name) {
@@ -754,6 +783,166 @@ export const store = {
     const all = load('mvp_votos', []).filter((v) => !(v.partido_id === partido_id && v.user_id === LOCAL_VOTER))
     save('mvp_votos', [...all, { partido_id, user_id: LOCAL_VOTER, votado_id: jugador_id }])
     return localVotacion(partido)
+  },
+
+  // ── Trainings (members only) ───────────────────────────────────────────────
+  /**
+   * Loads schedule, sessions of the active season and attendance. Creates the
+   * sessions of the fixed schedule first. RLS returns nothing to visitors, and
+   * the reasons of absences only to admins and the president (`conMotivos`).
+   */
+  async loadEntrenamientos({ conMotivos = false } = {}) {
+    if (USE_SUPABASE) {
+      const { error } = await supabase.rpc('entrenamientos_generar')
+      if (error) console.warn('[entrenamientos] generar', error.message)
+      const [horario, sesiones] = await Promise.all([
+        selectTodo('entrenamientos_horario', (q) => q.order('dia_semana')),
+        selectTodo('entrenamientos', (q) => (tid() ? q.eq('temporada_id', tid()) : q).order('fecha').order('hora')),
+      ])
+      const ids = sesiones.map((x) => x.id)
+      const [asistencias, motivos] = ids.length ? await Promise.all([
+        selectTodo('entrenamientos_asistencia', (q) => q.in('entrenamiento_id', ids)),
+        conMotivos ? selectTodo('entrenamientos_motivos', (q) => q.in('entrenamiento_id', ids)) : [],
+      ]) : [[], []]
+      _entrenos = { cargado: true, horario, sesiones, asistencias, motivos: new Map(motivos.map((m) => [motivoKey(m.entrenamiento_id, m.jugador_id), m.comentario])) }
+    } else {
+      localGenerarEntrenamientos()
+      const filtro = tid() ? { temporada_id: tid() } : {}
+      const sesiones = await db.select('entrenamientos', filtro)
+      const ids = new Set(sesiones.map((x) => x.id))
+      const motivos = conMotivos ? load('entrenamientos_motivos', []).filter((m) => ids.has(m.entrenamiento_id)) : []
+      _entrenos = {
+        cargado: true,
+        horario: [...await db.select('entrenamientos_horario')].sort((a, b) => a.dia_semana - b.dia_semana),
+        sesiones,
+        asistencias: load('entrenamientos_asistencia', []).filter((a) => ids.has(a.entrenamiento_id)),
+        motivos: new Map(motivos.map((m) => [motivoKey(m.entrenamiento_id, m.jugador_id), m.comentario])),
+      }
+    }
+    notify()
+    return _entrenos
+  },
+
+  /** Forget trainings (on sign-out or role change). */
+  clearEntrenamientos() {
+    if (_entrenos === ENTRENOS_VACIO) return
+    _entrenos = ENTRENOS_VACIO
+    notify()
+  },
+
+  motivoAusencia: (entrenamiento_id, jugador_id) => _entrenos.motivos.get(motivoKey(entrenamiento_id, jugador_id)) ?? null,
+
+  /** Fixed weekly schedule: [{ dia_semana, hora, lugar }]. Future sessions follow it. */
+  async guardarHorario(dias) {
+    const limpio = validarHorario(dias)
+    const quedan = new Set(limpio.map((d) => d.dia_semana))
+    for (const h of _entrenos.horario.filter((x) => !quedan.has(Number(x.dia_semana)))) {
+      await db.remove('entrenamientos_horario', { dia_semana: h.dia_semana })
+    }
+    await db.upsert('entrenamientos_horario', limpio, ['dia_semana'])
+    await log('Editó', 'Horario de entrenamientos', limpio.map((d) => `${d.dia_semana}@${d.hora}`).join(', '))
+    await store.loadEntrenamientos({ conMotivos: _entrenos.motivos.size > 0 })
+  },
+
+  /** Extra session, outside the fixed schedule. */
+  async addEntrenamiento(data) {
+    const s = validarSesion(data, { sesiones: _entrenos.sesiones })
+    const row = await db.insert('entrenamientos', { ...s, temporada_id: tid(), fecha_prevista: null, modificado: false, cancelado: false })
+    _entrenos = { ..._entrenos, sesiones: [..._entrenos.sesiones, row] }
+    await log('Añadió', 'Entrenamiento', fechaCorta(s.fecha))
+    notify()
+    return row
+  },
+
+  /** Another day or time for one session. The fixed schedule no longer changes it. */
+  async moverEntrenamiento(id, data) {
+    const actual = _entrenos.sesiones.find((x) => x.id === id)
+    if (!actual) throw new ValidationError('Este entrenamiento ya no existe. Recarga la página.')
+    const s = validarSesion({ lugar: actual.lugar, ...data }, { sesiones: _entrenos.sesiones, id })
+    const conLista = _entrenos.asistencias.some((a) => a.entrenamiento_id === id)
+    if (conLista && s.fecha !== actual.fecha && s.fecha > hoyMadrid()) {
+      throw new ValidationError('Este entrenamiento ya tiene la lista pasada: no se puede mover a un día que aún no ha llegado.')
+    }
+    const patch = { ...s, modificado: true }
+    await db.update('entrenamientos', { id }, patch)
+    _entrenos = { ..._entrenos, sesiones: _entrenos.sesiones.map((x) => (x.id === id ? { ...x, ...patch } : x)) }
+    await log('Movió', 'Entrenamiento', `${fechaCorta(actual.fecha)} → ${fechaCorta(s.fecha)} ${s.hora}`)
+    notify()
+  },
+
+  /** Cancel (or restore) a session. Cancelling removes its list. */
+  async cancelarEntrenamiento(id, cancelado = true) {
+    const actual = _entrenos.sesiones.find((x) => x.id === id)
+    if (!actual) throw new ValidationError('Este entrenamiento ya no existe. Recarga la página.')
+    if (!cancelado) validarSesion(actual, { sesiones: _entrenos.sesiones, id })
+    await db.update('entrenamientos', { id }, { cancelado })
+    let { asistencias, motivos } = _entrenos
+    if (cancelado) {
+      if (!USE_SUPABASE) {
+        save('entrenamientos_asistencia', load('entrenamientos_asistencia', []).filter((a) => a.entrenamiento_id !== id))
+        save('entrenamientos_motivos', load('entrenamientos_motivos', []).filter((m) => m.entrenamiento_id !== id))
+      }
+      asistencias = asistencias.filter((a) => a.entrenamiento_id !== id)
+      motivos = new Map([...motivos].filter(([k]) => !k.startsWith(`${id}-`)))
+    }
+    _entrenos = { ..._entrenos, asistencias, motivos, sesiones: _entrenos.sesiones.map((x) => (x.id === id ? { ...x, cancelado } : x)) }
+    await log(cancelado ? 'Canceló' : 'Restauró', 'Entrenamiento', fechaCorta(actual.fecha))
+    notify()
+  },
+
+  /** Only extra sessions are deleted; fixed ones are cancelled. */
+  async deleteEntrenamiento(id) {
+    const actual = _entrenos.sesiones.find((x) => x.id === id)
+    if (!actual) return
+    if (actual.fecha_prevista) throw new ValidationError('Las sesiones del horario fijo no se borran: cancélala.')
+    await db.remove('entrenamientos', { id })
+    if (!USE_SUPABASE) {
+      save('entrenamientos_asistencia', load('entrenamientos_asistencia', []).filter((a) => a.entrenamiento_id !== id))
+      save('entrenamientos_motivos', load('entrenamientos_motivos', []).filter((m) => m.entrenamiento_id !== id))
+    }
+    _entrenos = {
+      ..._entrenos,
+      sesiones: _entrenos.sesiones.filter((x) => x.id !== id),
+      asistencias: _entrenos.asistencias.filter((a) => a.entrenamiento_id !== id),
+    }
+    await log('Borró', 'Entrenamiento', fechaCorta(actual.fecha))
+    notify()
+  },
+
+  /** Takes (or corrects) the list of a session: [{ jugador_id, asistio, comentario }]. */
+  async pasarLista(entrenamiento_id, filas) {
+    const sesion = _entrenos.sesiones.find((x) => x.id === entrenamiento_id)
+    const lista = validarLista(filas, { sesion, hoy: hoyMadrid() })
+    await db.upsert('entrenamientos_asistencia', lista.map(({ jugador_id, asistio }) => ({ entrenamiento_id, jugador_id, asistio })), ['entrenamiento_id', 'jugador_id'])
+    const conMotivo = lista.filter((f) => !f.asistio && f.comentario)
+    const sinMotivo = lista.filter((f) => f.asistio || !f.comentario).map((f) => f.jugador_id)
+    if (USE_SUPABASE) {
+      if (sinMotivo.length) {
+        const { error } = await supabase.from('entrenamientos_motivos').delete().eq('entrenamiento_id', entrenamiento_id).in('jugador_id', sinMotivo)
+        if (error) throw dbError('delete', 'entrenamientos_motivos', error)
+      }
+    } else {
+      save('entrenamientos_motivos', load('entrenamientos_motivos', []).filter((m) => !(m.entrenamiento_id === entrenamiento_id && sinMotivo.includes(m.jugador_id))))
+    }
+    await db.upsert('entrenamientos_motivos', conMotivo.map(({ jugador_id, comentario }) => ({ entrenamiento_id, jugador_id, comentario })), ['entrenamiento_id', 'jugador_id'])
+
+    const enLista = new Set(lista.map((f) => f.jugador_id))
+    const motivos = new Map(_entrenos.motivos)
+    for (const f of lista) {
+      if (f.comentario) motivos.set(motivoKey(entrenamiento_id, f.jugador_id), f.comentario)
+      else motivos.delete(motivoKey(entrenamiento_id, f.jugador_id))
+    }
+    _entrenos = {
+      ..._entrenos,
+      motivos,
+      asistencias: [
+        ..._entrenos.asistencias.filter((a) => !(a.entrenamiento_id === entrenamiento_id && enLista.has(a.jugador_id))),
+        ...lista.map(({ jugador_id, asistio }) => ({ entrenamiento_id, jugador_id, asistio })),
+      ],
+    }
+    const faltan = lista.filter((f) => !f.asistio).length
+    await log('Pasó lista', 'Entrenamiento', `${fechaCorta(sesion.fecha)} · ${lista.length - faltan} asistieron, ${faltan} no`)
+    notify()
   },
 
   // ── Sponsors ───────────────────────────────────────────────────────────────

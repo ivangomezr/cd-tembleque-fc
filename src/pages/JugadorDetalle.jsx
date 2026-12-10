@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../hooks/useStore'
 import { useAuth } from '../hooks/useAuth'
 import { playerTotals, fmtMin } from '../lib/playerTotals'
@@ -10,6 +10,7 @@ import PlayerEditSheet from '../components/PlayerEditSheet'
 import AppLink from '../components/AppLink'
 import Icon from '../components/Icon'
 import { StatIcon } from '../components/EventIcons'
+import EntrenosJugador from '../components/EntrenosJugador'
 
 const RES = { victoria: { l: 'V', c: 'var(--res-v)' }, empate: { l: 'E', c: 'var(--res-e)' }, derrota: { l: 'D', c: 'var(--res-d)' } }
 const ROL = { titular: 'Titular', suplente: 'Suplente', 'sin minutos': 'Sin minutos', convocado: 'Convocado', 'no convocado': 'No convocado' }
@@ -30,8 +31,12 @@ function Stat({ label, value, sub, accent }) {
 export default function JugadorDetalle() {
   const { id } = useParams()
   const { jugadores = [], partidos = [], stats = [], store, loading, temporada } = useStore()
-  const { isAdmin } = useAuth()
+  const { isAdmin, isMember } = useAuth()
   const [editando, setEditando] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const pestañas = [['estadisticas', 'Estadísticas'], ['partidos', 'Partidos'], ...(isMember ? [['entrenos', 'Entrenos']] : [])]
+  const tab = pestañas.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'estadisticas'
+  const irA = (k) => setParams(k === 'estadisticas' ? {} : { tab: k }, { replace: true })
   const [historial, setHistorial] = useState(null)
 
   const jugadorId = Number(id)
@@ -125,8 +130,20 @@ export default function JugadorDetalle() {
         </div>
       </section>
 
-      <div className="player-grid">
+      <div className="segmented player-tabs" role="tablist" aria-label="Secciones del jugador">
+        {pestañas.map(([k, label]) => (
+          <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls="player-panel"
+            className={tab === k ? 'active' : ''} onClick={() => irA(k)}>
+            {k === 'entrenos' && <Icon name="lock" size={13} />} {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="player-grid player-grid--tab" id="player-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'entrenos' && <EntrenosJugador jugador={j} />}
+
         {/* Season */}
+        {tab === 'estadisticas' && (
         <section className="card" aria-labelledby="player-season">
           <div className="section-head">
             <h2 id="player-season">Temporada {temporada?.nombre?.match(/\d{4}\/\d{2}/)?.[0] || ''}</h2>
@@ -160,8 +177,10 @@ export default function JugadorDetalle() {
             </ul>
           )}
         </section>
+        )}
 
         {/* Match by match */}
+        {tab === 'partidos' && (
         <section className="card" aria-labelledby="player-log">
           <div className="section-head"><h2 id="player-log">Partido a partido</h2></div>
           {!log.length ? (
@@ -198,9 +217,10 @@ export default function JugadorDetalle() {
             </ol>
           )}
         </section>
+        )}
 
         {/* Previous seasons */}
-        {historial?.length > 0 && (
+        {tab === 'estadisticas' && historial?.length > 0 && (
           <section className="card" aria-labelledby="player-history">
             <div className="section-head"><h2 id="player-history">Temporadas anteriores</h2></div>
             <div style={{ overflowX: 'auto' }}>

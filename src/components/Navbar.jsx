@@ -26,6 +26,8 @@ const menuLinks = [
   { to: '/patrocinadores', label: 'Patrocinadores', icon: 'handshake' },
   { to: '/historial', label: 'Temporadas', icon: 'books' },
 ]
+// Members only (players, president, admins); the database refuses it to anyone else
+const ENTRENAMIENTOS = { to: '/entrenamientos', label: 'Entrenamientos', icon: 'calendar-check', miembros: true }
 
 export default function Navbar() {
   const location = useLocation()
@@ -203,7 +205,7 @@ export default function Navbar() {
 
             {/* Links de navegación */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 0' }}>
-              {menuLinks.map(link => {
+              {(auth.isMember ? [...menuLinks.slice(0, 5), ENTRENAMIENTOS, ...menuLinks.slice(5)] : menuLinks).map(link => {
                 const activo = location.pathname === link.to || (link.to !== '/' && location.pathname.startsWith(link.to))
                 return (
                   <button
@@ -221,6 +223,7 @@ export default function Navbar() {
                     <span style={{ fontSize: 15, fontWeight: activo ? 700 : 400, color: activo ? 'white' : '#6b7c96', fontFamily: 'DM Sans, sans-serif' }}>
                       {link.label}
                     </span>
+                    {link.miembros && !activo && <Icon name="lock" size={14} style={{ marginLeft: 'auto', color: '#6b7c96' }} />}
                     {activo && <Icon name="point" size={14} style={{ marginLeft: 'auto', color: 'var(--primary-light)' }} />}
                   </button>
                 )
@@ -276,7 +279,7 @@ export default function Navbar() {
         <LoginSheet
           jugadores={jugadores}
           onClose={() => setShowModal(false)}
-          onSuccess={(st) => { setShowModal(false); navigate(st.role === 'admin' || st.role === 'superadmin' ? '/admin' : '/') }}
+          onSuccess={(st) => { setShowModal(false); navigate(st.role === 'admin' || st.role === 'superadmin' ? '/admin' : st.role === 'presidente' ? '/entrenamientos' : '/') }}
         />
       )}
 

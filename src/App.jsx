@@ -20,6 +20,10 @@ import Admin from './pages/Admin'
 import Historial from './pages/Historial'
 import { CLUB, COMPETITION_LABEL, COMPETITION } from './config/club'
 import Patrocinadores from './pages/Patrocinadores'
+import Entrenamientos from './pages/Entrenamientos'
+import EntrenamientoDetalle from './pages/EntrenamientoDetalle'
+import PasarLista from './pages/PasarLista'
+import HorarioEntrenamientos from './pages/HorarioEntrenamientos'
 
 // ── Splash Screen ──
 function SplashScreen({ onDone }) {
@@ -119,6 +123,8 @@ export default function App() {
     if (auth.status !== 'ready') return
     if (auth.role !== 'visitante') store.loadJugadoresPrivado()
     else store.clearJugadoresPrivado()
+    // Trainings are loaded by their pages; a new role (or signing out) starts from scratch
+    store.clearEntrenamientos()
   }, [auth.status, auth.role])
 
   useEffect(() => {
@@ -156,6 +162,10 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/patrocinadores" element={<Patrocinadores />} />
         <Route path="/historial" element={<Historial />} />
+        <Route path="/entrenamientos" element={<Entrenamientos />} />
+        <Route path="/entrenamientos/horario" element={<HorarioEntrenamientos />} />
+        <Route path="/entrenamientos/:id" element={<EntrenamientoDetalle />} />
+        <Route path="/entrenamientos/:id/lista" element={<PasarLista />} />
       </Routes>
     </BrowserRouter>
   )
