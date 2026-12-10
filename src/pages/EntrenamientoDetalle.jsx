@@ -56,7 +56,6 @@ export default function EntrenamientoDetalle() {
       <section className="tr-hero" aria-labelledby="tr-fecha">
         <span className="tr-hero__kicker">
           Entrenamiento · {horaCorta(sesion.hora)}{sesion.lugar ? ` · ${sesion.lugar}` : ''}
-          {!sesion.fecha_prevista && ' · Sesión extra'}
         </span>
         <h1 id="tr-fecha">{capital(fechaLarga(sesion.fecha))}</h1>
         {desde && <p className="tr-hero__note"><Icon name="calendar" /> Cambiado de día: estaba previsto el {fechaLarga(desde)}.</p>}

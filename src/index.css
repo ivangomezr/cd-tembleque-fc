@@ -1605,6 +1605,9 @@ input[type="time"] {
 .trainings a:focus-visible, .trainings button:focus-visible, .tr-player a:focus-visible, .tr-player button:focus-visible { outline: 3px solid var(--accent-light); outline-offset: 2px; }
 
 @media (min-width: 900px) {
-  .page.player .player-hero { grid-row: span 2; }
-  .page.player .player-tabs, .page.player .player-grid { grid-column: 2; }
+  /* Members get the tabs above the right column; visitors keep the original layout */
+  .page.player.player--tabs { grid-template-rows: auto auto 1fr; }
+  .page.player.player--tabs .player-hero { grid-row: 2 / span 2; }
+  .page.player.player--tabs .player-tabs { grid-column: 2; grid-row: 2; }
+  .page.player.player--tabs .player-grid { grid-column: 2; grid-row: 3; }
 }

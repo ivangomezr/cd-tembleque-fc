@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEntrenamientos } from '../hooks/useEntrenamientos'
 import { DIAS, DIAS_CORTOS, hoyMadrid, horaCorta, fechaLarga, movidaDesde, MAX_LUGAR } from '../lib/entrenamientos'
 import { messageFor } from '../lib/dbErrors'
@@ -14,6 +15,8 @@ const HORA_DEFECTO = '20:00'
 export default function HorarioEntrenamientos() {
   const { horario, sesiones, asistencias, store, auth, miembro, cargando } = useEntrenamientos()
   const hoy = hoyMadrid()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
 
   // ── Fixed schedule form ──
   const inicial = useMemo(() => ({
@@ -51,7 +54,7 @@ export default function HorarioEntrenamientos() {
   const conLista = useMemo(() => new Set(asistencias.map((a) => a.entrenamiento_id)), [asistencias])
   const proximas = useMemo(() => sesiones.filter((s) => s.fecha >= hoy)
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || horaCorta(a.hora).localeCompare(horaCorta(b.hora))), [sesiones, hoy])
-  const [editando, setEditando] = useState(null) // { id, fecha, hora } | { id: 'nueva', fecha, hora, lugar }
+  const [editando, setEditando] = useState(() => (params.get('nuevo') ? { id: 'nueva', fecha: hoy, hora: HORA_DEFECTO, lugar: '' } : null)) // { id, fecha, hora } | { id: 'nueva', fecha, hora, lugar }
   const [error, setError] = useState('')
 
   const accion = async (fn) => {
@@ -68,7 +71,7 @@ export default function HorarioEntrenamientos() {
     <div className="tr-edit">
       <span className="tr-edit__title">{titulo}</span>
       <div className="tr-edit__fields">
-        <label>Día<input className="input" type="date" min={hoy} value={editando.fecha} onChange={(e) => setEditando({ ...editando, fecha: e.target.value })} /></label>
+        <label>Día<input className="input" type="date" value={editando.fecha} onChange={(e) => setEditando({ ...editando, fecha: e.target.value })} /></label>
         <label>Hora<input className="input" type="time" value={editando.hora} onChange={(e) => setEditando({ ...editando, hora: e.target.value })} /></label>
       </div>
       {editando.id === 'nueva' && (
@@ -165,11 +168,16 @@ export default function HorarioEntrenamientos() {
 
       {editando?.id === 'nueva' ? (
         <section className="card tr-section">
-          {editor('Entrenamiento extra', () => accion(() => store.addEntrenamiento({ fecha: editando.fecha, hora: editando.hora, lugar: editando.lugar })))}
+          {editor('Añadir entrenamiento', () => accion(async () => {
+            const nueva = await store.addEntrenamiento({ fecha: editando.fecha, hora: editando.hora, lugar: editando.lugar })
+            // A day already gone: straight to its list
+            if (nueva.fecha <= hoy) navigate(`/entrenamientos/${nueva.id}/lista`)
+          }))}
+          <p className="tr-muted">Puede ser un día ya pasado (por ejemplo, de noviembre): al guardarlo pasas directamente a su lista.</p>
         </section>
       ) : (
         <button type="button" className="btn btn-block tr-add" onClick={() => { setError(''); setEditando({ id: 'nueva', fecha: hoy, hora: Object.values(form.dias)[0] || HORA_DEFECTO, lugar: form.lugar }) }}>
-          <Icon name="plus" /> Añadir entrenamiento extra
+          <Icon name="plus" /> Añadir entrenamiento (también de días pasados)
         </button>
       )}
     </div>

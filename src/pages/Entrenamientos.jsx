@@ -59,6 +59,7 @@ export default function Entrenamientos() {
             </AppLink>
           )}
           <AppLink className="btn btn-ghost" to="/entrenamientos/horario"><Icon name="calendar" /> Días de entrenamiento</AppLink>
+          <AppLink className="btn btn-ghost" to="/entrenamientos/horario?nuevo=1"><Icon name="plus" /> Añadir entrenamiento</AppLink>
         </div>
       )}
 

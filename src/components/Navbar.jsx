@@ -27,7 +27,7 @@ const menuLinks = [
   { to: '/historial', label: 'Temporadas', icon: 'books' },
 ]
 // Members only (players, president, admins); the database refuses it to anyone else
-const ENTRENAMIENTOS = { to: '/entrenamientos', label: 'Entrenamientos', icon: 'calendar-check', miembros: true }
+const ENTRENAMIENTOS = { to: '/entrenamientos', label: 'Entrenamientos', icon: 'calendar-check' }
 
 export default function Navbar() {
   const location = useLocation()
@@ -223,7 +223,6 @@ export default function Navbar() {
                     <span style={{ fontSize: 15, fontWeight: activo ? 700 : 400, color: activo ? 'white' : '#6b7c96', fontFamily: 'DM Sans, sans-serif' }}>
                       {link.label}
                     </span>
-                    {link.miembros && !activo && <Icon name="lock" size={14} style={{ marginLeft: 'auto', color: '#6b7c96' }} />}
                     {activo && <Icon name="point" size={14} style={{ marginLeft: 'auto', color: 'var(--primary-light)' }} />}
                   </button>
                 )

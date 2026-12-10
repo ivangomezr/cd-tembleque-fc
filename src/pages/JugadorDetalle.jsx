@@ -33,10 +33,10 @@ export default function JugadorDetalle() {
   const { jugadores = [], partidos = [], stats = [], store, loading, temporada } = useStore()
   const { isAdmin, isMember } = useAuth()
   const [editando, setEditando] = useState(false)
+  // Members (players, president, admins) also get the "Entrenos" tab; visitors see the page as always
   const [params, setParams] = useSearchParams()
-  const pestañas = [['estadisticas', 'Estadísticas'], ['partidos', 'Partidos'], ...(isMember ? [['entrenos', 'Entrenos']] : [])]
-  const tab = pestañas.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'estadisticas'
-  const irA = (k) => setParams(k === 'estadisticas' ? {} : { tab: k }, { replace: true })
+  const verEntrenos = isMember && params.get('tab') === 'entrenos'
+  const irA = (entrenos) => setParams(entrenos ? { tab: 'entrenos' } : {}, { replace: true })
   const [historial, setHistorial] = useState(null)
 
   const jugadorId = Number(id)
@@ -94,7 +94,7 @@ export default function JugadorDetalle() {
   const jornadasLiga = partidos.filter((p) => p.jugado && !p.amistoso).length
 
   return (
-    <div className="page player anim-fade">
+    <div className={`page player anim-fade${isMember ? ' player--tabs' : ''}`}>
       <nav className="player-nav" aria-label="Navegación de la plantilla">
         <AppLink className="link-more" to="/jugadores"><Icon name="arrow-left" /> Plantilla</AppLink>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -130,20 +130,18 @@ export default function JugadorDetalle() {
         </div>
       </section>
 
-      <div className="segmented player-tabs" role="tablist" aria-label="Secciones del jugador">
-        {pestañas.map(([k, label]) => (
-          <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls="player-panel"
-            className={tab === k ? 'active' : ''} onClick={() => irA(k)}>
-            {k === 'entrenos' && <Icon name="lock" size={13} />} {label}
-          </button>
-        ))}
-      </div>
+      {isMember && (
+        <div className="segmented player-tabs" role="tablist" aria-label="Secciones del jugador">
+          <button type="button" role="tab" aria-selected={!verEntrenos} className={verEntrenos ? '' : 'active'} onClick={() => irA(false)}>Estadísticas y partidos</button>
+          <button type="button" role="tab" aria-selected={verEntrenos} className={verEntrenos ? 'active' : ''} onClick={() => irA(true)}>Entrenos</button>
+        </div>
+      )}
 
-      <div className="player-grid player-grid--tab" id="player-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'entrenos' && <EntrenosJugador jugador={j} />}
-
+      {verEntrenos ? (
+        <div className="player-grid"><EntrenosJugador jugador={j} /></div>
+      ) : (
+      <div className="player-grid">
         {/* Season */}
-        {tab === 'estadisticas' && (
         <section className="card" aria-labelledby="player-season">
           <div className="section-head">
             <h2 id="player-season">Temporada {temporada?.nombre?.match(/\d{4}\/\d{2}/)?.[0] || ''}</h2>
@@ -177,10 +175,8 @@ export default function JugadorDetalle() {
             </ul>
           )}
         </section>
-        )}
 
         {/* Match by match */}
-        {tab === 'partidos' && (
         <section className="card" aria-labelledby="player-log">
           <div className="section-head"><h2 id="player-log">Partido a partido</h2></div>
           {!log.length ? (
@@ -217,10 +213,9 @@ export default function JugadorDetalle() {
             </ol>
           )}
         </section>
-        )}
 
         {/* Previous seasons */}
-        {tab === 'estadisticas' && historial?.length > 0 && (
+        {historial?.length > 0 && (
           <section className="card" aria-labelledby="player-history">
             <div className="section-head"><h2 id="player-history">Temporadas anteriores</h2></div>
             <div style={{ overflowX: 'auto' }}>
@@ -244,6 +239,7 @@ export default function JugadorDetalle() {
           </section>
         )}
       </div>
+      )}
 
       {editando && <PlayerEditSheet jugador={j} store={store} onClose={() => setEditando(false)} />}
     </div>

@@ -19,7 +19,7 @@ El **presidente** es un rol de solo lectura: ve lo mismo que la directiva, pero 
 - **Sesiones**: se crean solas las de las **próximas 3 semanas** cada vez que un miembro abre los entrenamientos (y cada día a las 4:15 si Cron está activo). Si cambias el horario, las sesiones futuras que no hayas tocado se ajustan; las pasadas no cambian.
 - **Mover una sesión** (otro día u otra hora): esa sesión ya no la toca el horario fijo. En la tabla del mes sale marcada con `*` y en su detalle pone qué día estaba prevista.
 - **Cancelar**: la sesión desaparece de la tabla y no cuenta para los porcentajes. Si tenía lista, se borra. Se puede restaurar.
-- **Sesión extra**: fuera del horario fijo. Esta sí se puede borrar.
+- **Añadir un entrenamiento** (también de días pasados, por ejemplo de noviembre): fuera del horario fijo. Si el día ya pasó, al guardarlo se abre su lista. Estos sí se pueden borrar.
 - **Pasar lista**: todos salen como «Asistió»; se toca «No asistió» en quien faltó y, si se quiere, se escribe el motivo (opcional, máximo 200 caracteres). Solo se puede pasar lista el mismo día o después. Si alguien pasa a «Asistió», su motivo se borra.
 - **Porcentajes**: solo cuentan las sesiones con lista pasada y no canceladas. «Mejor racha» = entrenamientos seguidos sin faltar.
 
@@ -28,8 +28,8 @@ El **presidente** es un rol de solo lectura: ve lo mismo que la directiva, pero 
 - `/entrenamientos`: tabla del mes (jugadores × sesiones) con el % de cada uno. Toca un día para ver el detalle o un jugador para su calendario.
 - `/entrenamientos/:id`: quién asistió y quién no (con el motivo, si lo puedes ver).
 - `/entrenamientos/:id/lista`: pasar o corregir la lista (admins).
-- `/entrenamientos/horario`: horario fijo y próximas sesiones: mover, cancelar, restaurar, añadir extra (admins).
-- Ficha del jugador › pestaña **Entrenos**: % de la temporada y del mes, mejor racha, calendario del mes y faltas.
+- `/entrenamientos/horario`: horario fijo y próximas sesiones: mover, cancelar, restaurar y añadir entrenamientos, también de días pasados (admins).
+- Ficha del jugador › pestaña **Entrenos** (solo con sesión iniciada; un visitante ve la ficha como siempre, sin pestañas): % de la temporada y del mes, mejor racha, calendario del mes y faltas.
 
 ## Base de datos
 
