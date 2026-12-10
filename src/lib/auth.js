@@ -19,9 +19,12 @@ export const ROLES = Object.freeze({
   JUGADOR: 'jugador',
   ADMIN: 'admin',
   SUPERADMIN: 'superadmin',
+  /** Read-only member (club president): sees what the board sees, writes nothing. */
+  PRESIDENTE: 'presidente',
 })
 
-const RANK = { visitante: 0, jugador: 1, admin: 2, superadmin: 3 }
+// presidente ranks as a member: everything that needs admin stays out of reach.
+const RANK = { visitante: 0, jugador: 1, presidente: 1, admin: 2, superadmin: 3 }
 
 /** Minimum role needed for each capability. Mirrors the RLS policies. */
 export const PERMISSIONS = Object.freeze({
@@ -29,16 +32,21 @@ export const PERMISSIONS = Object.freeze({
   manage: ROLES.ADMIN, // matches, squad, stats, league, sponsors, season settings
   closeSeason: ROLES.SUPERADMIN,
   viewLog: ROLES.SUPERADMIN,
+  viewTrainings: ROLES.JUGADOR, // any member, the president included
+  manageTrainings: ROLES.ADMIN,
 })
 
 export const hasRole = (role, minimum) => (RANK[role] ?? 0) >= (RANK[minimum] ?? Infinity)
 export const can = (role, permission) => hasRole(role, PERMISSIONS[permission])
 
+/** Reasons of training absences: the board and the president (RLS: ve_motivos). */
+export const canSeeTrainingNotes = (role) => role === ROLES.ADMIN || role === ROLES.SUPERADMIN || role === ROLES.PRESIDENTE
+
 /** Role for a session + profile. Authenticated users without a profile are visitors. */
 export function roleFromProfile(session, profile) {
   if (!session) return ROLES.VISITANTE
   const r = profile?.rol
-  return r === ROLES.JUGADOR || r === ROLES.ADMIN || r === ROLES.SUPERADMIN ? r : ROLES.VISITANTE
+  return r === ROLES.JUGADOR || r === ROLES.ADMIN || r === ROLES.SUPERADMIN || r === ROLES.PRESIDENTE ? r : ROLES.VISITANTE
 }
 
 export const DEFAULT_PLAYER_DOMAIN = 'jugadores.cdtembleque.app'
@@ -273,6 +281,7 @@ export function createAuthService(client, { playerDomain = DEFAULT_PLAYER_DOMAIN
  * Development-only stand-in when Supabase is not configured. Everything lives in
  * memory (nothing persisted), so a reload logs you out.
  *   admin@local / admin  → superadmin       any player + PIN 123456 → jugador
+ *   presidente@local / presidente → presidente (read only)
  */
 export function createDevAuthService() {
   const devProfiles = {}
@@ -285,10 +294,13 @@ export function createDevAuthService() {
       signInAnonymously: async () => ({ data: { session: { user: { id: `dev-anon-${Date.now()}`, is_anonymous: true }, access_token: 'dev-anon', expires_at: Math.floor(Date.now() / 1000) + 3600 } }, error: null }),
       signInWithPassword: async ({ email, password }) => {
         const m = /^jugador-(\d+)@/.exec(email)
-        const ok = (email === 'admin@local' && password === 'admin') || (m && password === '123456')
+        const presi = email === 'presidente@local' && password === 'presidente'
+        const ok = (email === 'admin@local' && password === 'admin') || presi || (m && password === '123456')
         if (!ok) return { data: {}, error: { status: 400, message: 'Invalid login credentials' } }
-        const user = { id: m ? `dev-player-${m[1]}` : 'dev-admin', email }
-        devProfiles[user.id] = m ? { rol: 'jugador', jugador_id: Number(m[1]), nombre: null } : { rol: 'superadmin', jugador_id: null, nombre: 'Admin local' }
+        const user = { id: m ? `dev-player-${m[1]}` : presi ? 'dev-presidente' : 'dev-admin', email }
+        devProfiles[user.id] = m ? { rol: 'jugador', jugador_id: Number(m[1]), nombre: null }
+          : presi ? { rol: 'presidente', jugador_id: null, nombre: 'Presidente' }
+            : { rol: 'superadmin', jugador_id: null, nombre: 'Admin local' }
         return { data: { session: { user, access_token: 'dev', expires_at: Math.floor(Date.now() / 1000) + 3600 } }, error: null }
       },
     },

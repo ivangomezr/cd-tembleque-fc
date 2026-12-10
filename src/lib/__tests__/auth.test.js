@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  createAuthService, roleFromProfile, can, hasRole, playerEmail, isSessionExpired,
+  createAuthService, roleFromProfile, can, hasRole, canSeeTrainingNotes, createDevAuthService, playerEmail, isSessionExpired,
   authErrorMessage, purgeLegacyAuth, LEGACY_STORAGE_KEYS, ROLES,
 } from '../auth'
 import { playerEmail as scriptPlayerEmail } from '../../../scripts/auth-admin.mjs'
@@ -91,6 +91,27 @@ describe('roles', () => {
     expect(can('superadmin', 'closeSeason')).toBe(true)
     expect(hasRole('superadmin', 'admin')).toBe(true)
     expect(hasRole('unknown', 'jugador')).toBe(false)
+  })
+
+  it('presidente: a read-only member', () => {
+    expect(roleFromProfile(session('u'), { rol: 'presidente' })).toBe(ROLES.PRESIDENTE)
+    expect(can('presidente', 'viewTrainings')).toBe(true)
+    expect(can('presidente', 'manageTrainings')).toBe(false)
+    expect(can('presidente', 'manage')).toBe(false)
+    expect(can('visitante', 'viewTrainings')).toBe(false)
+    expect(can('jugador', 'viewTrainings')).toBe(true)
+    expect(can('admin', 'manageTrainings')).toBe(true)
+    expect(canSeeTrainingNotes('presidente')).toBe(true)
+    expect(canSeeTrainingNotes('admin')).toBe(true)
+    expect(canSeeTrainingNotes('jugador')).toBe(false)
+    expect(canSeeTrainingNotes('visitante')).toBe(false)
+  })
+
+  it('local mode has a president account to try it', async () => {
+    const svc = createDevAuthService()
+    const st = await svc.signInWithEmail('presidente@local', 'presidente')
+    expect(st.role).toBe(ROLES.PRESIDENTE)
+    expect(st.jugadorId).toBeNull()
   })
 })
 

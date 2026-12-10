@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../hooks/useStore'
 import { useAuth } from '../hooks/useAuth'
 import { playerTotals, fmtMin } from '../lib/playerTotals'
@@ -10,6 +10,7 @@ import PlayerEditSheet from '../components/PlayerEditSheet'
 import AppLink from '../components/AppLink'
 import Icon from '../components/Icon'
 import { StatIcon } from '../components/EventIcons'
+import EntrenosJugador from '../components/EntrenosJugador'
 
 const RES = { victoria: { l: 'V', c: 'var(--res-v)' }, empate: { l: 'E', c: 'var(--res-e)' }, derrota: { l: 'D', c: 'var(--res-d)' } }
 const ROL = { titular: 'Titular', suplente: 'Suplente', 'sin minutos': 'Sin minutos', convocado: 'Convocado', 'no convocado': 'No convocado' }
@@ -30,8 +31,12 @@ function Stat({ label, value, sub, accent }) {
 export default function JugadorDetalle() {
   const { id } = useParams()
   const { jugadores = [], partidos = [], stats = [], store, loading, temporada } = useStore()
-  const { isAdmin } = useAuth()
+  const { isAdmin, isMember } = useAuth()
   const [editando, setEditando] = useState(false)
+  // Members (players, president, admins) also get the "Entrenos" tab; visitors see the page as always
+  const [params, setParams] = useSearchParams()
+  const verEntrenos = isMember && params.get('tab') === 'entrenos'
+  const irA = (entrenos) => setParams(entrenos ? { tab: 'entrenos' } : {}, { replace: true })
   const [historial, setHistorial] = useState(null)
 
   const jugadorId = Number(id)
@@ -89,7 +94,7 @@ export default function JugadorDetalle() {
   const jornadasLiga = partidos.filter((p) => p.jugado && !p.amistoso).length
 
   return (
-    <div className="page player anim-fade">
+    <div className={`page player anim-fade${isMember ? ' player--tabs' : ''}`}>
       <nav className="player-nav" aria-label="Navegación de la plantilla">
         <AppLink className="link-more" to="/jugadores"><Icon name="arrow-left" /> Plantilla</AppLink>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -125,6 +130,16 @@ export default function JugadorDetalle() {
         </div>
       </section>
 
+      {isMember && (
+        <div className="segmented player-tabs" role="tablist" aria-label="Secciones del jugador">
+          <button type="button" role="tab" aria-selected={!verEntrenos} className={verEntrenos ? '' : 'active'} onClick={() => irA(false)}>Estadísticas y partidos</button>
+          <button type="button" role="tab" aria-selected={verEntrenos} className={verEntrenos ? 'active' : ''} onClick={() => irA(true)}>Entrenos</button>
+        </div>
+      )}
+
+      {verEntrenos ? (
+        <div className="player-grid"><EntrenosJugador jugador={j} /></div>
+      ) : (
       <div className="player-grid">
         {/* Season */}
         <section className="card" aria-labelledby="player-season">
@@ -224,6 +239,7 @@ export default function JugadorDetalle() {
           </section>
         )}
       </div>
+      )}
 
       {editando && <PlayerEditSheet jugador={j} store={store} onClose={() => setEditando(false)} />}
     </div>
