@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { supabase, SUPABASE_READY } from '../lib/supabase'
-import { createAuthService, createDevAuthService, can, hasRole, ROLES } from '../lib/auth'
+import { createAuthService, createDevAuthService, can, hasRole, canSeeTrainingNotes, ROLES } from '../lib/auth'
 
 const playerDomain = import.meta.env.VITE_PLAYER_LOGIN_DOMAIN || undefined
 
@@ -31,6 +31,9 @@ export function AuthProvider({ children }) {
     isPlayer: !!state.jugadorId,
     isAdmin: hasRole(state.role, ROLES.ADMIN),
     isSuperAdmin: hasRole(state.role, ROLES.SUPERADMIN),
+    isMember: hasRole(state.role, ROLES.JUGADOR), // jugador, presidente, admin, superadmin
+    isPresidente: state.role === ROLES.PRESIDENTE,
+    canSeeTrainingNotes: canSeeTrainingNotes(state.role),
     can: (permission) => can(state.role, permission),
     signInPlayer: (id, pin) => authService.signInPlayer(id, pin),
     signInWithEmail: (email, pwd) => authService.signInWithEmail(email, pwd),

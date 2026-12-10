@@ -63,6 +63,7 @@ The official app of **CD Tembleque FC**, a football club in **Segunda Autonómic
 - **Player profiles**: position, number, captaincy, availability (injured, doubtful, suspended…) and a match-by-match log, including the matches he wasn't called up for.
 - **"Close the match" flow**. The result, the stats, the MVP vote and the push notification go out together. This only happens once the line-up, the timeline and the MVP candidates are ready, so fans never see half-finished data.
 - **Push notifications** with the final result and a link to vote.
+- **Training attendance** (members only): the fixed weekly schedule creates the sessions, the coach takes the list in a minute (attended / did not, with an optional reason), and everyone sees a month grid of the team and a calendar on each player's page. Reasons are only for the board and the president.
 - **Admin panel**: matches, stats, squad, league (teams, results, zones), seasons, sponsors and an activity log.
 - **Installable PWA** with offline caching, haptic feedback and pull-to-refresh.
 
@@ -96,6 +97,8 @@ A single-page app with one page per route. All data goes through a **store** (`s
 | `/jugadores` · `/jugadores/:id` | Squad and player profile |
 | `/estadisticas` | Season stats |
 | `/historial` · `/patrocinadores` | Club history and sponsors |
+| `/entrenamientos` · `/entrenamientos/:id` | Training attendance and one session (members only) |
+| `/entrenamientos/:id/lista` · `/entrenamientos/horario` | Take the list, fixed schedule and next sessions (admins) |
 | `/admin` | Admin panel (staff only) |
 
 The business logic lives in **pure, unit-tested modules**:
@@ -123,7 +126,7 @@ Added time is capped (90+3 counts as 90). Goals, assists, cards and the goals co
 
 ### Security
 
-- **Roles** (`visitante`, `jugador`, `admin`, `superadmin`) live in `perfiles` and are enforced by **Row Level Security** on every table. Hiding buttons in React is only a convenience: the database rejects anything the role isn't allowed to do.
+- **Roles** (`visitante`, `jugador`, `presidente`, `admin`, `superadmin`) live in `perfiles` and are enforced by **Row Level Security** on every table. Hiding buttons in React is only a convenience: the database rejects anything the role isn't allowed to do.
 - **Least privilege**: visitors only read public columns. Private player data lives in a members-only table, and MVP votes are a secret ballot with public totals only.
 - **No secret keys in the frontend.** The service-role key is used only by `scripts/auth-admin.mjs` on a trusted machine.
 - **Three layers of validation**: form, store and database (constraints, foreign keys and triggers with clear error messages).

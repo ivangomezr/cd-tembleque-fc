@@ -11,8 +11,8 @@
  *   node scripts/auth-admin.mjs list
  *   node scripts/auth-admin.mjs player <jugadorId> [--pin 12345678 | --generate]
  *   node scripts/auth-admin.mjs players --generate            # every player without an account
- *   node scripts/auth-admin.mjs user <email> --role admin|superadmin|jugador [--jugador <id>] [--password X | --generate]
- *   node scripts/auth-admin.mjs role <email | jugador:<id>> <jugador|admin|superadmin>
+ *   node scripts/auth-admin.mjs user <email> --role admin|superadmin|jugador|presidente [--jugador <id>] [--password X | --generate]
+ *   node scripts/auth-admin.mjs role <email | jugador:<id>> <jugador|admin|superadmin|presidente>
  *   node scripts/auth-admin.mjs disable <email | jugador:<id>>  # bans the account and removes its role
  *   node scripts/auth-admin.mjs migrate-pins                  # import the old bcrypt PINs (claves_jugadores)
  */
@@ -40,7 +40,7 @@ const URL = process.env.SUPABASE_URL
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 export const PLAYER_DOMAIN = process.env.PLAYER_LOGIN_DOMAIN || 'jugadores.cdtembleque.app'
 const MIN_PIN = 6 // Supabase Auth minimum password length (default)
-const ROLES = ['jugador', 'admin', 'superadmin']
+const ROLES = ['jugador', 'admin', 'superadmin', 'presidente']
 
 export const playerEmail = (id) => `jugador-${Number(id)}@${PLAYER_DOMAIN}`
 export const generatePin = (len = 8) => Array.from({ length: len }, () => randomInt(0, 10)).join('')
