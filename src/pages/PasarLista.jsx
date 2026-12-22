@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useEntrenamientos } from '../hooks/useEntrenamientos'
 import { hoyMadrid, horaCorta, fechaLarga, MAX_MOTIVO } from '../lib/entrenamientos'
-import { byDorsal } from '../lib/players'
+import { byDorsal, esBaja, bajaProps } from '../lib/players'
 import { messageFor } from '../lib/dbErrors'
 import { haptics } from '../lib/haptics'
 import AppLink from '../components/AppLink'
@@ -26,15 +26,18 @@ export default function PasarLista() {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
-  // Active players, plus anyone who already has a record in this session
+  // Players in the squad, anyone who already has a record in this session, and
+  // those who left the club after that day (they were still in the team then)
   const base = useMemo(() => {
     const registros = new Map(asistencias.filter((a) => a.entrenamiento_id === sesionId).map((a) => [a.jugador_id, a.asistio]))
-    return jugadores.filter((j) => j.activo !== false || registros.has(j.id)).sort(byDorsal).map((j) => ({
+    const fecha = sesiones.find((s) => s.id === sesionId)?.fecha
+    const estaba = (j) => !esBaja(j) || registros.has(j.id) || (fecha && j.baja_fecha && j.baja_fecha > fecha)
+    return jugadores.filter(estaba).sort((a, b) => Number(esBaja(a)) - Number(esBaja(b)) || byDorsal(a, b)).map((j) => ({
       jugador: j,
       asistio: registros.has(j.id) ? registros.get(j.id) : true,
       comentario: motivos.get(`${sesionId}-${j.id}`) || '',
     }))
-  }, [jugadores, asistencias, motivos, sesionId])
+  }, [jugadores, asistencias, motivos, sesiones, sesionId])
 
   useEffect(() => { if (!filas && sesion && base.length) setFilas(base) }, [filas, sesion, base])
 
@@ -103,7 +106,7 @@ export default function PasarLista() {
         <>
           <ul className="card tr-roll" aria-label="Lista de jugadores">
             {lista.map((f) => (
-              <li key={f.jugador.id} className={f.asistio ? '' : 'tr-roll__row--no'}>
+              <li key={f.jugador.id} {...bajaProps(f.jugador, f.asistio ? '' : 'tr-roll__row--no')}>
                 <div className="tr-roll__row">
                   <PlayerAvatar jugador={f.jugador} size={32} />
                   <span className="tr-roll__name">{f.jugador.nombre}</span>

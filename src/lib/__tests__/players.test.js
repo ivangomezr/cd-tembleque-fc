@@ -63,3 +63,22 @@ describe('capitanes', () => {
     expect(candidatosCapitan([1], jugadores).map((j) => j.id)).toEqual([1])
   })
 })
+
+describe('jugadores que ya no están en el club', () => {
+  it('se reconocen y se describen', async () => {
+    const { esBaja, enPlantilla, textoBaja, bajaProps } = await import('../players')
+    const fuera = { id: 9, nombre: 'Kiran', activo: false, baja_fecha: '2026-12-22' }
+    const dentro = { id: 8, nombre: 'Marcos', activo: true }
+    expect(esBaja(fuera)).toBe(true)
+    expect(esBaja(dentro)).toBe(false)
+    expect(esBaja(undefined)).toBe(false)
+    expect(enPlantilla(dentro)).toBe(true)
+    expect(enPlantilla({ id: 1, nombre: 'Sin campo' })).toBe(true)
+    expect(textoBaja(fuera)).toBe('Ya no está en el club (desde el 22 de diciembre de 2026)')
+    expect(textoBaja({ ...fuera, baja_fecha: null })).toBe('Ya no está en el club')
+    expect(textoBaja(dentro)).toBe('')
+    expect(bajaProps(fuera, 'scorer')).toEqual({ className: 'scorer is-baja', title: 'Ya no está en el club (desde el 22 de diciembre de 2026)' })
+    expect(bajaProps(dentro, 'scorer')).toEqual({ className: 'scorer' })
+    expect(bajaProps(dentro)).toEqual({})
+  })
+})

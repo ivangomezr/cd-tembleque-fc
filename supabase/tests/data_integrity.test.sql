@@ -263,6 +263,8 @@ select ok(pg_temp.error_de($$ insert into estadisticas (jugador_id, partido_id, 
           !~* '(public\.|validacion\.|relation|constraint|estadisticas|eventos_partido)', 'errores: sin detalles internos (stats)');
 
 -- ═══ Deleting a player keeps references clean ═══════════════════════════════
+-- (deleting for good is superadmin only since 20261222000000_bajas_jugadores)
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
 select lives_ok($$ delete from jugadores where id = 805 $$, 'borrado: se puede eliminar un jugador con eventos');
 select ok(not (select convocados from partidos where id = 820) @> '805', 'borrado: sale de las convocatorias');
 select ok(not (select jugadores::text from alineaciones where partido_id = 820) ~ '"jugador_id": 805\M', 'borrado: sale de las alineaciones');

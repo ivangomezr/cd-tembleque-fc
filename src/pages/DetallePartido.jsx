@@ -14,6 +14,8 @@ import KitPicker from '../components/KitPicker'
 import { KITS, DEFAULT_KIT } from '../config/club'
 import { messageFor } from '../lib/dbErrors'
 import PlayerAvatar from '../components/PlayerAvatar'
+import NotaBajas from '../components/NotaBajas'
+import { bajaProps, enPlantilla } from '../lib/players'
 import { useVotacionMvp, MvpVoteSheet, MvpResults, MvpWinner } from '../components/Mvp'
 import { tiempoRestante } from '../lib/mvp'
 import Icon from '../components/Icon'
@@ -35,7 +37,7 @@ function ListaJugadores({ lista, eventInfo = {}, vacio }) {
       {[...lista].sort(byPos).map((j) => {
         const info = eventInfo[j.id]
         return (
-          <div key={j.id} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f7fafd', border: '1px solid #e8eff8', padding: '4px 12px 4px 4px', borderRadius: 24 }}>
+          <div key={j.id} {...bajaProps(j)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f7fafd', border: '1px solid #e8eff8', padding: '4px 12px 4px 4px', borderRadius: 24 }}>
             <span style={{ position: 'relative', display: 'inline-flex' }}>
               <Avatar jugador={j} size={28} />
               {hasBadges(info) && (
@@ -237,7 +239,7 @@ export default function DetallePartido() {
               <thead><tr><th>Jugador</th><th style={{ textAlign: 'center' }}>Min</th><th style={{ textAlign: 'center' }}><StatIcon stat="goles" title="Goles" /></th><th style={{ textAlign: 'center' }}><StatIcon stat="asistencias" title="Asistencias" /></th><th style={{ textAlign: 'center' }}><StatIcon stat="tarjetas_amarillas" title="Amarillas" /></th><th style={{ textAlign: 'center' }}><StatIcon stat="tarjetas_rojas" title="Rojas" /></th></tr></thead>
               <tbody>
                 {fichaFilas.map(({ s, j }) => (
-                  <tr key={j.id}>
+                  <tr key={j.id} {...bajaProps(j)}>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <Avatar jugador={j} />
@@ -257,6 +259,7 @@ export default function DetallePartido() {
               </tbody>
             </table>
           </div>
+          <NotaBajas jugadores={fichaFilas.map((f) => f.j)} />
         </div>
       )}
 
@@ -320,7 +323,10 @@ function ConvocatoriaSheet({ partido, jugadores, alineacion, store, onClose }) {
   const [sel, setSel] = useState(partido.convocados || [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const disponibles = [...jugadores].sort(byPos)
+  // Players who left can't be called up; the ones already in this call-up stay (old matches)
+  const disponibles = jugadores.filter((j) => enPlantilla(j) || (partido.convocados || []).includes(j.id)).sort(byPos)
+  const seleccionables = disponibles.filter((j) => enPlantilla(j) && j.estado !== 'lesionado').map((j) => j.id)
+  const todos = seleccionables.length > 0 && seleccionables.every((id) => sel.includes(id))
   const toggle = (id, on) => setSel((s) => (on ? [...new Set([...s, id])] : s.filter((x) => x !== id)))
 
   const save = async () => {
@@ -348,14 +354,14 @@ function ConvocatoriaSheet({ partido, jugadores, alineacion, store, onClose }) {
   return (
     <Sheet title={`Convocatoria (${sel.length})`} onClose={() => onClose(null)}>
       <button type="button" className="btn btn-ghost btn-sm" style={{ marginBottom: 10 }}
-        onClick={() => setSel(sel.length === jugadores.length ? [] : jugadores.filter((j) => j.estado !== 'lesionado').map((j) => j.id))}>
-        {sel.length === jugadores.length ? 'Quitar todos' : 'Seleccionar disponibles'}
+        onClick={() => setSel(todos ? [] : [...new Set([...sel.filter((id) => !enPlantilla(jugadores.find((j) => j.id === id))), ...seleccionables])])}>
+        {todos ? 'Quitar todos' : 'Seleccionar disponibles'}
       </button>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
         {disponibles.map((j) => {
           const checked = sel.includes(j.id)
           return (
-            <label key={j.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', background: checked ? 'var(--primary-pale)' : '#f9fafc', border: `1px solid ${checked ? 'var(--primary)' : '#eee'}`, borderRadius: 12, cursor: 'pointer' }}>
+            <label key={j.id} {...bajaProps(j)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', background: checked ? 'var(--primary-pale)' : '#f9fafc', border: `1px solid ${checked ? 'var(--primary)' : '#eee'}`, borderRadius: 12, cursor: 'pointer' }}>
               <input type="checkbox" checked={checked} onChange={(e) => toggle(j.id, e.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--primary)' }} />
               <Avatar jugador={j} />
               <div style={{ flex: 1 }}>

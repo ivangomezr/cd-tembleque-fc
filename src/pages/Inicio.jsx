@@ -7,6 +7,7 @@ import TeamCrest from '../components/TeamCrest'
 import { ResultCard } from '../components/MatchCard'
 import PlayerAvatar from '../components/PlayerAvatar'
 import AppLink from '../components/AppLink'
+import { bajaProps } from '../lib/players'
 import { useVotacionMvp, MvpVoteSheet, MvpResults, MvpWinner } from '../components/Mvp'
 import { tiempoRestante } from '../lib/mvp'
 import Icon from '../components/Icon'
@@ -298,7 +299,7 @@ function Leaders({ jugadores, campo, titulo, id, ruta, vacio }) {
       {!lista.length ? <p style={{ color: 'var(--home-muted)' }}>{vacio}</p> : (
         <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {lista.map((j, i) => (
-            <li key={j.id} className="scorer">
+            <li key={j.id} {...bajaProps(j, 'scorer')}>
               <span style={{ fontFamily: 'Bebas Neue', fontSize: 18, minWidth: 18, textAlign: 'center', color: i === 0 ? 'var(--accent)' : 'var(--home-muted)' }}>{i + 1}</span>
               <Avatar jugador={j} />
               <div style={{ flex: 1, minWidth: 0 }}>

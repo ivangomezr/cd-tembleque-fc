@@ -7,6 +7,7 @@ import { CLUB } from '../config/club'
 import { haptics } from '../lib/haptics'
 import { GoalIcon, CardIcon } from './EventIcons'
 import Icon from './Icon'
+import { esBaja, enPlantilla, textoBaja } from '../lib/players'
 
 function EventIcon({ tipo, size = 16 }) {
   if (tipo === 'amarilla') return <CardIcon size={size} />
@@ -25,7 +26,11 @@ function EventIcon({ tipo, size = 16 }) {
  */
 export default function MatchTimeline({ partido, eventos, jugadores, rival, editable = false, onAdd, onEdit }) {
   const ourSide = partido.local === CLUB.name ? 'left' : 'right'
-  const name = (id) => jugadores.find((j) => j.id === id)?.nombre || '—'
+  const name = (id) => {
+    const j = jugadores.find((x) => x.id === id)
+    if (!j) return '—'
+    return esBaja(j) ? <span className="is-baja" title={textoBaja(j)}>{j.nombre}</span> : j.nombre
+  }
   const rows = withRunningScore(eventos)
   const firstHalf = rows.filter((r) => r.event.minuto <= 45)
   const secondHalf = rows.filter((r) => r.event.minuto > 45)
@@ -160,7 +165,7 @@ export function EventEditor({ evento, partido, jugadores, convocados, rival, sto
   const [saving, setSaving] = useState(false)
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setError('') }
 
-  const pool = (convocados.length ? convocados : jugadores).slice().sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99))
+  const pool = (convocados.length ? convocados : jugadores.filter(enPlantilla)).slice().sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99))
   const ours = form.equipo === 'propio'
   // Which inputs each type needs
   const needsPlayer = ours ? form.tipo !== 'gol_propia' : form.tipo === 'gol_propia'
@@ -220,7 +225,7 @@ export function EventEditor({ evento, partido, jugadores, convocados, rival, sto
       <label className="label">{label}{optional && <span style={{ fontWeight: 400, fontSize: 11, color: 'var(--gris-mid)' }}> (opcional)</span>}</label>
       <select className="select" value={form[k] || ''} onChange={(e) => set(k, e.target.value)}>
         <option value="">{optional ? '— Ninguno —' : 'Selecciona…'}</option>
-        {pool.map((j) => <option key={j.id} value={j.id}>#{j.dorsal} · {j.nombre}</option>)}
+        {pool.map((j) => <option key={j.id} value={j.id}>#{j.dorsal} · {j.nombre}{esBaja(j) ? ' (ya no está en el club)' : ''}</option>)}
       </select>
     </div>
   )
