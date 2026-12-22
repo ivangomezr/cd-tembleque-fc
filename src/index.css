@@ -1501,6 +1501,9 @@ input[type="time"] {
 .tr-grid__pct { position: sticky; right: 0; z-index: 1; font-family: 'Bebas Neue', sans-serif; font-size: 20px; padding-right: 12px !important; text-align: right !important; min-width: 52px; box-shadow: -1px 0 0 #eef2f8; }
 .tr-grid thead .tr-grid__pct { font-family: 'DM Sans', sans-serif; font-size: 10px; }
 .tr-grid tbody tr:last-child th, .tr-grid tbody tr:last-child td { border-bottom: 0; }
+.tr-grid tfoot th, .tr-grid tfoot td { border-bottom: 0; border-top: 2px solid #e3e9f2; background: #f6f8fc; font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--navy); }
+.tr-grid tfoot .tr-grid__name { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.tr-grid tfoot .tr-grid__pct small { font-size: 13px; color: var(--home-muted); }
 
 .tr-legend { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--home-muted); }
 .tr-legend li { display: inline-flex; align-items: center; gap: 6px; }
