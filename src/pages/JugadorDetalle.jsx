@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../hooks/useStore'
 import { useAuth } from '../hooks/useAuth'
 import { playerTotals, fmtMin } from '../lib/playerTotals'
-import { ESTADOS, POS_CLASS, CAPITANIA, byDorsal, splitName, playerMatchLog, rankIn, esBaja, textoBaja, enEquipoEl, enPlantilla } from '../lib/players'
+import { ESTADOS, POS_CLASS, CAPITANIA, byDorsal, splitName, playerMatchLog, rankIn, esBaja, textoBaja, enEquipoEl, enPlantilla, fichadoEl } from '../lib/players'
 import { ShirtSvg } from '../components/Camiseta'
 import TeamCrest from '../components/TeamCrest'
 import PlayerEditSheet from '../components/PlayerEditSheet'
@@ -13,7 +13,7 @@ import { StatIcon } from '../components/EventIcons'
 import EntrenosJugador from '../components/EntrenosJugador'
 
 const RES = { victoria: { l: 'V', c: 'var(--res-v)' }, empate: { l: 'E', c: 'var(--res-e)' }, derrota: { l: 'D', c: 'var(--res-d)' } }
-const ROL = { titular: 'Titular', suplente: 'Suplente', 'sin minutos': 'Sin minutos', convocado: 'Convocado', 'no convocado': 'No convocado' }
+const ROL = { titular: 'Titular', suplente: 'Suplente', 'sin minutos': 'Sin minutos', convocado: 'Convocado', 'no convocado': 'No convocado', 'sin fichar': 'Sin fichar' }
 const fecha = (f) => {
   const d = new Date(`${f}T00:00:00`)
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
@@ -40,12 +40,14 @@ export default function JugadorDetalle() {
   const [historial, setHistorial] = useState(null)
 
   const jugadorId = Number(id)
-  // A player who left only counts the matches before the day he left
+  // He only counts the matches from the day he joined (alta_fecha) to the day he
+  // left (baja_fecha). Those before he joined show as "Sin fichar"; those after he left, not at all.
   const ficha = jugadores.find((x) => x.id === jugadorId)
-  const susPartidos = useMemo(() => partidos.filter((p) => enEquipoEl(ficha, p.fecha)), [partidos, ficha])
+  const hastaBaja = useMemo(() => partidos.filter((p) => enEquipoEl(ficha, p.fecha)), [partidos, ficha])
+  const susPartidos = useMemo(() => hastaBaja.filter((p) => fichadoEl(ficha, p.fecha)), [hastaBaja, ficha])
   const totales = useMemo(() => playerTotals(jugadores.filter((x) => enPlantilla(x) || x.id === jugadorId), stats, susPartidos), [jugadores, stats, susPartidos, jugadorId])
   const j = totales.find((x) => x.id === jugadorId)
-  const log = useMemo(() => playerMatchLog(jugadorId, susPartidos, stats), [jugadorId, susPartidos, stats])
+  const log = useMemo(() => playerMatchLog(jugadorId, hastaBaja, stats, { alta: ficha?.alta_fecha }), [jugadorId, hastaBaja, stats, ficha])
   const plantilla = useMemo(() => jugadores.filter((x) => x.activo !== false).sort(byDorsal), [jugadores])
   const idx = plantilla.findIndex((x) => x.id === jugadorId)
   const prev = idx > 0 ? plantilla[idx - 1] : null
@@ -190,8 +192,9 @@ export default function JugadorDetalle() {
             <ol className="player-log">
               {log.map(({ partido: p, stat, rol, resultado, nuestros, rivales, rival, mvp }) => (
                 <li key={p.id}>
-                  <AppLink to={`/partido/${p.id}`} className={`player-log__row${rol === 'no convocado' ? ' player-log__row--out' : ''}`}
-                    aria-label={`${p.amistoso ? 'Amistoso' : `Jornada ${p.jornada}`} contra ${rival}, ${nuestros}-${rivales}. ${ROL[rol]}${stat?.minutos ? `, ${stat.minutos} minutos` : ''}${stat?.goles ? `, ${stat.goles} goles` : ''}${stat?.asistencias ? `, ${stat.asistencias} asistencias` : ''}`}>
+                  <AppLink to={`/partido/${p.id}`} className={`player-log__row${rol === 'no convocado' || rol === 'sin fichar' ? ' player-log__row--out' : ''}`}
+                    title={rol === 'sin fichar' ? `Todavía no era del club (llegó el ${fecha(ficha.alta_fecha)})` : undefined}
+                    aria-label={`${p.amistoso ? 'Amistoso' : `Jornada ${p.jornada}`} contra ${rival}, ${nuestros}-${rivales}. ${rol === 'sin fichar' ? 'Todavía no era del club' : ROL[rol]}${stat?.minutos ? `, ${stat.minutos} minutos` : ''}${stat?.goles ? `, ${stat.goles} goles` : ''}${stat?.asistencias ? `, ${stat.asistencias} asistencias` : ''}`}>
                     <span className="player-log__res" style={{ background: RES[resultado]?.c }} aria-hidden="true">{RES[resultado]?.l}</span>
                     <span className="player-log__match" aria-hidden="true">
                       <span className="player-log__rival">

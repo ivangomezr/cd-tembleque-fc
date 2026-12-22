@@ -1089,6 +1089,7 @@ input[type="time"] {
 .player-log__rol--titular { background: var(--navy); color: white; }
 .player-log__rol--sin-minutos, .player-log__rol--convocado { background: #eef0f3; color: var(--home-muted); }
 .player-log__rol--no-convocado { background: transparent; color: var(--home-muted); border: 1px dashed #b7c2d3; padding: 1px 7px; }
+.player-log__rol--sin-fichar { background: repeating-linear-gradient(135deg, #f1f4f8 0 3px, #e2e7ef 3px 6px); color: #5f6b7a; }
 .player-log__row--out .player-log__res { opacity: 0.45; }
 .player-log__row--out .player-log__rival { color: var(--home-muted); font-weight: 600; }
 .player-log__icons { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; }

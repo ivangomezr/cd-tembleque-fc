@@ -135,7 +135,11 @@ export function validarJugador(data, { jugadores = [], id = null, local = false 
   if (!urlOk(data.foto_url, { local })) fail('La foto no es válida. Vuelve a subirla.', 'foto_url')
   const capitania = data.capitania === '' || data.capitania == null ? null : entero(data.capitania)
   if (capitania !== null && ![1, 2].includes(capitania)) fail('Elige primer capitán, segundo capitán o ninguno.', 'capitania')
-  return { ...data, nombre, dorsal, estado, estado_desc, capitania }
+  const alta_fecha = data.alta_fecha ? String(data.alta_fecha) : null
+  if (alta_fecha && !isIsoDate(alta_fecha)) fail('La fecha de alta no es válida.', 'alta_fecha')
+  const baja = data.baja_fecha ?? jugadores.find((j) => j.id === id)?.baja_fecha
+  if (alta_fecha && baja && activo === false && alta_fecha >= baja) fail('La fecha de alta tiene que ser anterior a la fecha de baja.', 'alta_fecha')
+  return { ...data, nombre, dorsal, estado, estado_desc, capitania, alta_fecha }
 }
 
 // ── Seasons ─────────────────────────────────────────────────────────────────
