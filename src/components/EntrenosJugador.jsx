@@ -2,42 +2,48 @@ import { useMemo, useState } from 'react'
 import { useEntrenamientos } from '../hooks/useEntrenamientos'
 import {
   calendarioMes, resumenJugador, indexarAsistencias, hoyMadrid, mesDe, moverMes, nombreMes, fechaLarga, fechaCorta,
-  isoDow, DIAS_CORTOS,
+  isoDow, DIAS_CORTOS, sumarDias,
 } from '../lib/entrenamientos'
+import { esBaja, enEquipoEl } from '../lib/players'
 import AppLink from './AppLink'
 import Icon from './Icon'
 import SoloMiembros from './SoloMiembros'
 
 const colorPct = (p) => (p == null ? 'var(--gris-mid)' : p >= 75 ? 'var(--tr-si)' : p >= 50 ? 'var(--tr-medio)' : 'var(--tr-no)')
-const ETIQUETA = { si: 'asistió', no: 'no asistió', prog: 'entrenamiento programado', pend: 'entrenamiento sin lista', partido: 'partido' }
+const ETIQUETA = { si: 'asistió', no: 'no asistió', prog: 'entrenamiento programado', pend: 'entrenamiento sin lista', partido: 'partido', fuera: 'ya no estaba en el equipo' }
 
 /** "Entrenos" tab of a player's page: season and month attendance, and a month calendar. */
 export default function EntrenosJugador({ jugador }) {
   const { sesiones, asistencias, motivos, partidos, auth, miembro, cargando, error } = useEntrenamientos()
   const hoy = hoyMadrid()
-  const [mes, setMes] = useState(mesDe(hoy))
+  // A player who left: his last month in the team, and nothing from the day he left
+  const ultimoDia = esBaja(jugador) && jugador.baja_fecha ? sumarDias(jugador.baja_fecha, -1) : null
+  const [mes, setMes] = useState(mesDe(ultimoDia && ultimoDia < hoy ? ultimoDia : hoy))
+  const enEquipo = (fecha) => enEquipoEl(jugador, fecha)
 
   const datos = useMemo(() => {
     const idx = indexarAsistencias(asistencias)
     const vivas = sesiones.filter((s) => !s.cancelado)
-    const delMes = vivas.filter((s) => mesDe(s.fecha) === mes)
+    const todasDelMes = vivas.filter((s) => mesDe(s.fecha) === mes)
+    const delMes = todasDelMes.filter((s) => enEquipo(s.fecha))
     const porDia = new Map()
-    for (const s of delMes) {
+    for (const s of todasDelMes) {
+      if (!enEquipo(s.fecha)) { if (!porDia.has(s.fecha)) porDia.set(s.fecha, { tipo: 'fuera', sesion: s }); continue }
       const v = idx.get(s.id)?.get(jugador.id)
       const tipo = v === true ? 'si' : v === false ? 'no' : s.fecha > hoy ? 'prog' : idx.has(s.id) ? null : 'pend'
       if (tipo && !porDia.has(s.fecha)) porDia.set(s.fecha, { tipo, sesion: s, motivo: v === false })
     }
     for (const p of partidos) {
-      if (p.fecha && mesDe(p.fecha) === mes && !porDia.has(p.fecha)) porDia.set(p.fecha, { tipo: 'partido', partido: p })
+      if (p.fecha && mesDe(p.fecha) === mes && enEquipo(p.fecha) && !porDia.has(p.fecha)) porDia.set(p.fecha, { tipo: 'partido', partido: p })
     }
     const faltas = delMes.filter((s) => idx.get(s.id)?.get(jugador.id) === false).sort((a, b) => a.fecha.localeCompare(b.fecha))
     return {
-      temporada: resumenJugador(jugador.id, sesiones, idx),
+      temporada: resumenJugador(jugador.id, sesiones.filter((s) => enEquipo(s.fecha)), idx),
       mes: resumenJugador(jugador.id, delMes, idx),
       porDia,
       faltas,
     }
-  }, [sesiones, asistencias, partidos, jugador.id, mes, hoy])
+  }, [sesiones, asistencias, partidos, jugador, mes, hoy])
 
   if (auth.status !== 'loading' && !miembro) return <SoloMiembros />
   if (cargando) return <div className="empty" role="status">Cargando entrenamientos…</div>
@@ -84,6 +90,7 @@ export default function EntrenosJugador({ jugador }) {
           <li><span className="tr-cal__key tr-cal__day--prog" /> Programado</li>
           <li><span className="tr-cal__key tr-cal__day--pend" /> Sin lista</li>
           <li><span className="tr-cal__key tr-cal__day--partido" /> Partido</li>
+          {esBaja(jugador) && <li><span className="tr-cal__key tr-cal__day--fuera" /> Fuera del equipo</li>}
         </ul>
       </section>
 

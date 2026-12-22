@@ -89,6 +89,18 @@ describe('asistencia', () => {
     const ene = rejillaMes('2027-01', { sesiones: [ses(9, '2027-01-05')], asistencias: asis, jugadores: conBaja, hoy: '2027-01-06' })
     expect(ene.filas.map((f) => f.jugador.id)).toEqual([7, 8])
   })
+  it('rejilla: desde el día de la baja sus casillas son «fuera del equipo» y no cuentan', () => {
+    const conBaja = [...jugadores, { id: 5, nombre: 'Kiran', dorsal: 2, activo: false, baja_fecha: '2026-12-10' }]
+    const asis = [...asistencias, { entrenamiento_id: 1, jugador_id: 5, asistio: true }]
+    const dic = rejillaMes('2026-12', { sesiones, asistencias: asis, jugadores: conBaja, hoy: '2026-12-16' })
+    expect(dic.filas[2]).toMatchObject({ baja: true, celdas: [true, null, 'fuera', 'fuera'], asistidos: 1, total: 1, pct: 100 })
+    // Sin registros también sale el mes en que aún estaba en el equipo…
+    const sinRegistros = rejillaMes('2026-12', { sesiones, asistencias, jugadores: conBaja, hoy: '2026-12-16' })
+    expect(sinRegistros.filas.map((f) => f.jugador.id)).toEqual([7, 8, 5])
+    // …pero no a partir del mes siguiente
+    const ene = rejillaMes('2027-01', { sesiones: [ses(9, '2027-01-05')], asistencias: asis, jugadores: conBaja, hoy: '2027-01-06' })
+    expect(ene.filas.map((f) => f.jugador.id)).toEqual([7, 8])
+  })
   it('estado de una sesión', () => {
     expect(estadoSesion(ses(1, '2026-12-10'), { hoy: '2026-12-10' })).toBe('pendiente')
     expect(estadoSesion(ses(1, '2026-12-10'), { hoy: '2026-12-10', conLista: true })).toBe('celebrada')

@@ -13,7 +13,7 @@ import NotaBajas from '../components/NotaBajas'
 
 const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
-/** Cell of the grid: attended, did not attend, list pending, or still to come. */
+/** Cell of the grid: attended, did not attend, out of the team (he had left), list pending, or still to come. */
 export function Marca({ valor, estado, conMotivo = false, size = 26 }) {
   if (valor === true) return <span className="tr-mark tr-mark--si" style={{ width: size, height: size }} role="img" aria-label="Asistió"><Icon name="check" size={Math.round(size * 0.55)} strokeWidth={3} /></span>
   if (valor === false) {
@@ -24,6 +24,7 @@ export function Marca({ valor, estado, conMotivo = false, size = 26 }) {
       </span>
     )
   }
+  if (valor === 'fuera') return <span className="tr-mark tr-mark--fuera" style={{ width: size, height: size }} role="img" aria-label="Fuera del equipo"><Icon name="logout" size={Math.round(size * 0.5)} strokeWidth={2.25} /></span>
   if (estado === 'futura') return <span className="tr-mark tr-mark--futura" style={{ width: size, height: size }} role="img" aria-label="Programado" />
   return <span className="tr-mark tr-mark--pend" style={{ width: size, height: size }} role="img" aria-label="Sin lista">–</span>
 }
@@ -137,6 +138,7 @@ export default function Entrenamientos() {
         {verMotivos && <li><span className="tr-legend__dot" /> Con motivo</li>}
         <li><Marca valor={null} estado="pendiente" size={14} /> Sin lista</li>
         <li><Marca valor={null} estado="futura" size={14} /> Programado</li>
+        {filas.some((f) => f.celdas.includes('fuera')) && <li><Marca valor="fuera" size={14} /> Fuera del equipo</li>}
         {columnas.some(movidaDesde) && <li className="tr-legend__moved">* Cambiado de día</li>}
       </ul>
       <p className="tr-hint">Toca un día para ver quién faltó{verMotivos ? ' y por qué' : ''}. Toca un jugador para ver su calendario.</p>
