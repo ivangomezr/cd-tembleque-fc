@@ -30,6 +30,8 @@ export function textoBaja(j) {
 }
 /** Was he in the squad on that day ('YYYY-MM-DD')? From the day he left, he was not. */
 export const enEquipoEl = (j, fecha) => !esBaja(j) || !j.baja_fecha || !fecha || String(fecha).slice(0, 10) < j.baja_fecha
+/** Had he joined the club by that day? (no alta_fecha: since the start of the season) */
+export const fichadoEl = (j, fecha) => !j?.alta_fecha || !fecha || String(fecha).slice(0, 10) >= j.alta_fecha
 /** Props for the element that shows a player: faded class + tooltip when he left. */
 export const bajaProps = (j, clase = '') => (esBaja(j) ? { className: `${clase} is-baja`.trim(), title: textoBaja(j) } : clase ? { className: clase } : {})
 
@@ -68,16 +70,19 @@ export const initials = (n = '?') => String(n).split(' ').filter(Boolean).map((w
  * for are included too, with rol 'no convocado'.
  * @returns {Array<{ partido, stat, rol: 'titular'|'suplente'|'sin minutos'|'convocado'|'no convocado', resultado, nuestros, rivales, rival, mvp }>}
  */
-export function playerMatchLog(jugadorId, partidos = [], stats = []) {
+export function playerMatchLog(jugadorId, partidos = [], stats = [], { alta = null } = {}) {
   return partidos
     .filter((p) => p.jugado)
     .map((p) => {
+      const { nuestros, rivales } = ourScore(p)
+      const base = { partido: p, resultado: matchResult(p), nuestros, rivales, rival: rivalName(p) }
+      // Played before he joined the club: it doesn't count for him
+      if (alta && String(p.fecha).slice(0, 10) < alta) return { ...base, stat: null, rol: 'sin fichar', mvp: false }
       const stat = stats.find((s) => s.partido_id === p.id && s.jugador_id === jugadorId) || null
       const convocado = !!stat || (p.convocados || []).map(Number).includes(jugadorId)
       const minutos = stat?.minutos || 0
       const rol = !convocado ? 'no convocado' : stat?.titular ? 'titular' : minutos > 0 ? 'suplente' : stat ? 'sin minutos' : 'convocado'
-      const { nuestros, rivales } = ourScore(p)
-      return { partido: p, stat, rol, resultado: matchResult(p), nuestros, rivales, rival: rivalName(p), mvp: p.mvp_jugador_id === jugadorId }
+      return { ...base, stat, rol, mvp: p.mvp_jugador_id === jugadorId }
     })
     .sort((a, b) => String(b.partido.fecha).localeCompare(String(a.partido.fecha)))
 }

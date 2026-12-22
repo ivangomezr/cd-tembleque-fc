@@ -63,7 +63,7 @@ function PanelJugadores({ jugadores: todos, store }) {
   const antiguos = todos.filter(esBaja).sort((a, b) => (b.baja_fecha || '').localeCompare(a.baja_fecha || '') || a.nombre.localeCompare(b.nombre, 'es'))
   const [aviso, setAviso] = useState('')
   const [modal, setModal] = useState(null)
-  const empty = { nombre: '', posicion: 'Delantero', dorsal: '', foto_url: '', capitania: null }
+  const empty = { nombre: '', posicion: 'Delantero', dorsal: '', foto_url: '', capitania: null, alta_fecha: '' }
   const [form, setForm] = useState(empty)
   const [fotoArchivo, setFotoArchivo] = useState(null)
   const [fotoPreview, setFotoPreview] = useState(null)
@@ -72,7 +72,7 @@ function PanelJugadores({ jugadores: todos, store }) {
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrorValidacion(null); }
   const openAdd = () => { setForm(empty); setFotoArchivo(null); setFotoPreview(null); setErrorValidacion(null); setModal({ mode: 'add' }) }
   const openEdit = (j) => {
-    setForm({ nombre: j.nombre, posicion: j.posicion, dorsal: j.dorsal, foto_url: j.foto_url || '', capitania: j.capitania ?? null })
+    setForm({ nombre: j.nombre, posicion: j.posicion, dorsal: j.dorsal, foto_url: j.foto_url || '', capitania: j.capitania ?? null, alta_fecha: j.alta_fecha || '' })
     setFotoArchivo(null)
     setFotoPreview(j.foto_url || null)
     setErrorValidacion(null)
@@ -227,6 +227,13 @@ function PanelJugadores({ jugadores: todos, store }) {
               <option value="">No es capitán</option>
               {Object.entries(CAPITANIA).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
+          </div>
+          <div className="form-group">
+            <label className="label" htmlFor="adm-alta">Fecha de alta</label>
+            <input id="adm-alta" className="input" type="date" value={form.alta_fecha || ''} onChange={e => set('alta_fecha', e.target.value)} />
+            <p style={{ fontSize: 12, color: 'var(--home-muted)', margin: '6px 0 0' }}>
+              Déjala vacía si está desde el principio de temporada. Los partidos anteriores salen como «Sin fichar» y no cuentan en sus estadísticas; los entrenamientos sí cuentan.
+            </p>
           </div>
           <div className="form-group">
             <label className="label">Foto de perfil</label>
