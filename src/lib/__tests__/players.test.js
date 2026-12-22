@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { byDorsal, splitName, playerMatchLog, rankIn, candidatosCapitan } from '../players'
+import { byDorsal, splitName, playerMatchLog, rankIn, candidatosCapitan, fichadoEl } from '../players'
 
 const CLUB = 'CD Tembleque FC'
 
@@ -35,6 +35,17 @@ describe('ficha del jugador', () => {
   })
   it('convocado sin fila de estadísticas', () => {
     expect(playerMatchLog(9, partidos, stats).map((r) => r.rol)).toEqual(['convocado', 'no convocado', 'convocado'])
+  })
+  it('partido a partido: antes de su fecha de alta sale «sin fichar» y sin estadísticas', () => {
+    const log = playerMatchLog(8, partidos, stats, { alta: partidos[1].fecha })
+    const porId = Object.fromEntries(log.map((r) => [r.partido.id, r]))
+    for (const p of partidos.filter((x) => x.jugado)) {
+      if (p.fecha < partidos[1].fecha) expect(porId[p.id]).toMatchObject({ rol: 'sin fichar', stat: null, mvp: false })
+      else expect(porId[p.id].rol).not.toBe('sin fichar')
+    }
+    expect(fichadoEl({ alta_fecha: '2026-10-21' }, '2026-10-20')).toBe(false)
+    expect(fichadoEl({ alta_fecha: '2026-10-21' }, '2026-10-21')).toBe(true)
+    expect(fichadoEl({ alta_fecha: null }, '2026-01-01')).toBe(true)
   })
   it('si tiene estadísticas cuenta como convocado aunque falte en la lista', () => {
     const log = playerMatchLog(8, [{ ...partidos[1], convocados: [] }], stats)

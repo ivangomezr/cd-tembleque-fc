@@ -36,3 +36,14 @@ También se puede cambiar la fecha desde el SQL Editor de Supabase:
 ```sql
 update public.jugadores set baja_fecha = '2026-12-10' where nombre = 'Kiran' and activo = false;
 ```
+
+# Fecha de alta (jugadores que llegan con la temporada empezada)
+
+En **Admin › Plantilla › Editar** hay un campo opcional **Fecha de alta** (`jugadores.alta_fecha`). Vacío = está desde el principio de temporada.
+
+- Los partidos jugados antes de esa fecha salen en su **Partido a partido** como **«Sin fichar»** y no cuentan en sus estadísticas ni en «X partidos de N».
+- Los **entrenamientos** no cambian: los días que vino a prueba antes de fichar sí cuentan.
+- Sale de convocatorias, alineaciones y filas vacías de estadísticas de los partidos anteriores, y no se le puede convocar para ellos.
+- Si jugó un partido antes de esa fecha, se rechaza: la fecha de alta tiene que ser ese día o antes.
+
+Migración `20261224000000_altas_jugadores.sql`; tests en `supabase/tests/altas_jugadores.test.sql`.

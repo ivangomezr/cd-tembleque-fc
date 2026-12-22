@@ -163,7 +163,7 @@ const normalizePartido = (p) => ({ ...p, jugado: !!p.jugado, convocados: p.convo
 
 /** Columns of `jugadores` readable by visitors (see migration 20261017120000_db_hardening). */
 /** Player columns anyone may read (must match the column grants for anon in the migrations). */
-export const JUGADOR_PUBLIC_COLUMNS = 'id, nombre, posicion, dorsal, foto_url, estado, activo, created_at, capitania, baja_fecha'
+export const JUGADOR_PUBLIC_COLUMNS = 'id, nombre, posicion, dorsal, foto_url, estado, activo, created_at, capitania, baja_fecha, alta_fecha'
 
 const sortEquipos = (list) => [...list].sort((a, b) => a.nombre.localeCompare(b.nombre))
 
@@ -324,7 +324,7 @@ export const store = {
   // ── Players ────────────────────────────────────────────────────────────────
   async addJugador(j) {
     j = validarJugador(j, { jugadores: _jugadores, local: !USE_SUPABASE })
-    const row = await db.insert('jugadores', { nombre: j.nombre, posicion: j.posicion, dorsal: j.dorsal ?? null, foto_url: j.foto_url || null, estado: 'disponible', capitania: j.capitania ?? null })
+    const row = await db.insert('jugadores', { nombre: j.nombre, posicion: j.posicion, dorsal: j.dorsal ?? null, foto_url: j.foto_url || null, estado: 'disponible', capitania: j.capitania ?? null, alta_fecha: j.alta_fecha })
     _jugadores = [..._jugadores, row]
     await log('Añadió', 'Jugador', j.nombre)
     notify()
@@ -332,8 +332,10 @@ export const store = {
   async updateJugador(id, data) {
     // Fields a form doesn't show keep their current value (the admin list doesn't edit the status)
     const actual = _jugadores.find((j) => j.id === id) || {}
-    data = { estado: actual.estado, estado_desc: _privado.get(id) ?? actual.estado_desc, capitania: actual.capitania ?? null, ...data }
+    data = { estado: actual.estado, estado_desc: _privado.get(id) ?? actual.estado_desc, capitania: actual.capitania ?? null, alta_fecha: actual.alta_fecha ?? null, ...data }
     data = validarJugador(data, { jugadores: _jugadores, id, local: !USE_SUPABASE })
+    // He can't have joined after a match he took part in (same rule as the database)
+    if (!USE_SUPABASE && data.alta_fecha && data.alta_fecha !== actual.alta_fecha) store._comprobarAltaLocal(id, data.nombre, data.alta_fecha)
     const patch = {
       nombre: data.nombre,
       posicion: data.posicion,
@@ -341,6 +343,7 @@ export const store = {
       foto_url: data.foto_url || null,
       estado: data.estado || 'disponible',
       capitania: data.capitania,
+      alta_fecha: data.alta_fecha,
     }
     const estado_desc = data.estado_desc || null
     if (USE_SUPABASE) {
@@ -352,9 +355,42 @@ export const store = {
     }
     _privado.set(id, estado_desc)
     _jugadores = _jugadores.map((j) => (j.id === id ? { ...j, ...patch, estado_desc } : j))
+    if (data.alta_fecha && data.alta_fecha !== actual.alta_fecha) await store._limpiarAntesDelAlta(id, data.alta_fecha)
     await log('Editó', 'Jugador', data.nombre)
     notify()
   },
+  /** Local mode: refuse a join date after a match he took part in. */
+  _comprobarAltaLocal(id, nombre, alta) {
+    const eventos = load('eventos_partido', [])
+    const statsLocal = load('estadisticas', [])
+    const hizoAlgo = (st) => st.minutos > 0 || st.titular || ['goles', 'asistencias', 'tarjetas_amarillas', 'tarjetas_rojas', 'paradas', 'goles_encajados'].some((k) => Number(st[k]) > 0)
+    const jugo = _partidos.filter((p) => p.fecha < alta && (
+      eventos.some((e) => e.partido_id === p.id && (e.jugador_id === id || e.jugador2_id === id)) ||
+      statsLocal.some((st) => st.partido_id === p.id && st.jugador_id === id && hizoAlgo(st)) ||
+      p.mvp_jugador_id === id || (Array.isArray(p.mvp_finalistas) && p.mvp_finalistas.includes(id))))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha))[0]
+    if (jugo) throw new ValidationError(`${nombre} jugó el ${jugo.fecha.split('-').reverse().join('/')} (${jugo.local} - ${jugo.visitante}): la fecha de alta tiene que ser ese día o antes.`, 'alta_fecha')
+  },
+
+  /** Before the day he joined he is in no call-up, line-up or stats row (the database does it by itself). */
+  async _limpiarAntesDelAlta(id, alta) {
+    const antes = new Set(_partidos.filter((p) => p.fecha < alta).map((p) => p.id))
+    if (USE_SUPABASE) {
+      if (tid()) _partidos = (await db.select('partidos', { temporada_id: tid() })).map(normalizePartido)
+    } else {
+      for (const p of _partidos.filter((x) => antes.has(x.id) && ((x.convocados || []).includes(id) || x.capitan_id === id))) {
+        const cambios = { convocados: (p.convocados || []).filter((x) => x !== id), capitan_id: p.capitan_id === id ? null : p.capitan_id ?? null }
+        await db.update('partidos', { id: p.id }, cambios)
+        _partidos = _partidos.map((x) => (x.id === p.id ? { ...x, ...cambios } : x))
+      }
+      for (const a of load('alineaciones', []).filter((x) => antes.has(x.partido_id) && (x.jugadores || []).some((sl) => sl?.jugador_id === id))) {
+        await db.update('alineaciones', { id: a.id }, { jugadores: a.jugadores.map((sl) => (sl?.jugador_id === id ? { ...sl, jugador_id: null } : sl)) })
+      }
+      save('estadisticas', load('estadisticas', []).filter((st) => !(st.jugador_id === id && antes.has(st.partido_id))))
+    }
+    _stats = _stats.filter((st) => !(st.jugador_id === id && antes.has(st.partido_id)))
+  },
+
   /**
    * The player leaves the club on `fecha` (default today), or the day he left is
    * changed. His number is free and nothing of him shows from that day on: he
