@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../hooks/useStore'
 import { playerTotals, fmtMin } from '../lib/playerTotals'
 import { COMPETITION } from '../config/club'
-import { splitName, POS_CORTA, esBaja, bajaProps } from '../lib/players'
+import { splitName, POS_CORTA, enPlantilla } from '../lib/players'
 import PlayerAvatar from '../components/PlayerAvatar'
 import AppLink from '../components/AppLink'
 import NotaBajas from '../components/NotaBajas'
@@ -89,13 +89,15 @@ export default function Estadisticas() {
   const [tab, setTab] = useState('goles')
   const [orden, setOrden] = useState({ k: 'minutos', dir: -1 })
 
-  const totales = useMemo(() => {
+  const todos = useMemo(() => {
     const mvps = new Map()
     for (const p of partidos) if (p.jugado && !p.amistoso && p.mvp_jugador_id) mvps.set(p.mvp_jugador_id, (mvps.get(p.mvp_jugador_id) || 0) + 1)
-    return playerTotals(jugadores, stats, partidos).filter((j) => j.activo !== false || j.partidos > 0).map((j) => ({ ...j, mvps: mvps.get(j.id) || 0 }))
+    return playerTotals(jugadores, stats, partidos).map((j) => ({ ...j, mvps: mvps.get(j.id) || 0 }))
   }, [jugadores, stats, partidos])
+  // Players who left the club are not listed here (their figures still count in the team's totals)
+  const totales = useMemo(() => todos.filter(enPlantilla), [todos])
 
-  const sum = (k) => totales.reduce((a, j) => a + (j[k] || 0), 0)
+  const sum = (k) => todos.reduce((a, j) => a + (j[k] || 0), 0)
   const jornadas = partidos.filter((p) => p.jugado && !p.amistoso).length
   const lideres = LIDERES.map((k) => ({ k, lista: ranking(totales, k) })).filter((l) => l.lista.length)
   const lista = ranking(totales, tab)

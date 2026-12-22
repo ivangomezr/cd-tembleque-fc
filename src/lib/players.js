@@ -28,6 +28,8 @@ export function textoBaja(j) {
   const desde = d && !Number.isNaN(d.getTime()) ? ` (desde el ${d.toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })})` : ''
   return `Ya no está en el club${desde}`
 }
+/** Was he in the squad on that day ('YYYY-MM-DD')? From the day he left, he was not. */
+export const enEquipoEl = (j, fecha) => !esBaja(j) || !j.baja_fecha || !fecha || String(fecha).slice(0, 10) < j.baja_fecha
 /** Props for the element that shows a player: faded class + tooltip when he left. */
 export const bajaProps = (j, clase = '') => (esBaja(j) ? { className: `${clase} is-baja`.trim(), title: textoBaja(j) } : clase ? { className: clase } : {})
 

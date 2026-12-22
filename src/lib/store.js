@@ -14,7 +14,7 @@ import { mvpCierre, votacionAbierta, candidatosMvp, ganadorMvp } from './mvp'
 import {
   ValidationError, validarJugador, validarTemporada, validarEquipo, validarPartido, validarPartidoLiga,
   validarConvocados, validarMvp, validarAlineacion, validarEvento, validarBorrarEvento, validarEstadistica,
-  validarVoto, textoOk, urlOk, validarFinalistas, exigirFinalistas, validarCapitan,
+  validarVoto, textoOk, urlOk, validarFinalistas, exigirFinalistas, validarCapitan, isIsoDate,
 } from './validation'
 import { estadoCierre } from './cierre'
 import { planificarSesiones, validarHorario, validarSesion, validarLista, hoyMadrid, fechaCorta } from './entrenamientos'
@@ -356,38 +356,65 @@ export const store = {
     notify()
   },
   /**
-   * The player leaves the club: he is no longer in the squad and his number is
-   * free, but his history stays (stats, line-ups, timeline, MVPs, trainings).
-   * He is taken out of the matches still to be played (migration 20261222000000).
+   * The player leaves the club on `fecha` (default today), or the day he left is
+   * changed. His number is free and nothing of him shows from that day on: he
+   * leaves the call-ups and line-ups of the matches from that day (and of those
+   * still to be played) and his attendance from that day is removed. Everything
+   * before stays. Refused if he took part in a match on or after that day.
+   * Same rules as the database (migrations 20261222000000 and 20261223000000).
    */
-  async darDeBaja(id) {
+  async darDeBaja(id, fecha = hoyMadrid()) {
     const j = _jugadores.find((x) => x.id === id)
-    if (!j || j.activo === false) return
+    if (!j) return
+    if (!isIsoDate(fecha)) throw new ValidationError('Elige el día en que dejó el club.', 'baja_fecha')
+    if (fecha > hoyMadrid()) throw new ValidationError('La fecha de baja no puede ser posterior a hoy.', 'baja_fecha')
+    const cambio = j.activo === false
+    if (cambio && j.baja_fecha === fecha) return
     if (USE_SUPABASE) {
-      await db.update('jugadores', { id }, { activo: false })
-      // The database sets the date, drops the captaincy and cleans the next matches: read them back
+      await db.update('jugadores', { id }, { activo: false, baja_fecha: fecha })
+      // The database drops the captaincy and cleans matches and trainings: read them back
       const [fila] = await db.select('jugadores', { id }, JUGADOR_PUBLIC_COLUMNS)
-      _jugadores = _jugadores.map((x) => (x.id === id ? { ...x, ...(fila || { activo: false }) } : x))
+      _jugadores = _jugadores.map((x) => (x.id === id ? { ...x, ...(fila || { activo: false, baja_fecha: fecha }) } : x))
       if (tid()) _partidos = (await db.select('partidos', { temporada_id: tid() })).map(normalizePartido)
+      const desde = new Set(_partidos.filter((p) => p.fecha >= fecha).map((p) => p.id))
+      _stats = _stats.filter((st) => !(st.jugador_id === id && desde.has(st.partido_id)))
     } else {
-      const patch = { activo: false, baja_fecha: hoyMadrid(), capitania: null }
-      await db.update('jugadores', { id }, patch)
-      _jugadores = _jugadores.map((x) => (x.id === id ? { ...x, ...patch } : x))
       const eventos = load('eventos_partido', [])
       const statsLocal = load('estadisticas', [])
-      for (const p of _partidos.filter((x) => !x.jugado && (x.convocados || []).includes(id))) {
-        const enUso = eventos.some((e) => e.partido_id === p.id && (e.jugador_id === id || e.jugador2_id === id)) ||
-          statsLocal.some((st) => st.partido_id === p.id && st.jugador_id === id)
-        if (enUso) continue
+      const hizoAlgo = (st) => st.minutos > 0 || st.titular || ['goles', 'asistencias', 'tarjetas_amarillas', 'tarjetas_rojas', 'paradas', 'goles_encajados'].some((k) => Number(st[k]) > 0)
+      const participa = (p) => eventos.some((e) => e.partido_id === p.id && (e.jugador_id === id || e.jugador2_id === id)) ||
+        statsLocal.some((st) => st.partido_id === p.id && st.jugador_id === id && hizoAlgo(st)) ||
+        p.mvp_jugador_id === id || (Array.isArray(p.mvp_finalistas) && p.mvp_finalistas.includes(id))
+      const jugo = _partidos.filter((p) => p.fecha >= fecha && participa(p)).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]
+      if (jugo) {
+        throw new ValidationError(`${j.nombre} jugó el ${jugo.fecha.split('-').reverse().join('/')} (${jugo.local} - ${jugo.visitante}): la fecha de baja tiene que ser posterior a ese partido.`, 'baja_fecha')
+      }
+      const patch = { activo: false, baja_fecha: fecha, ...(cambio ? {} : { capitania: null }) }
+      await db.update('jugadores', { id }, patch)
+      _jugadores = _jugadores.map((x) => (x.id === id ? { ...x, ...patch } : x))
+      const tocados = _partidos.filter((p) => (p.fecha >= fecha || !p.jugado) && !participa(p) && ((p.convocados || []).includes(id) || p.capitan_id === id ||
+        load('alineaciones', []).some((a) => a.partido_id === p.id && (a.jugadores || []).some((sl) => sl?.jugador_id === id))))
+      for (const p of tocados) {
         for (const a of load('alineaciones', []).filter((x) => x.partido_id === p.id && (x.jugadores || []).some((sl) => sl?.jugador_id === id))) {
           await db.update('alineaciones', { id: a.id }, { jugadores: a.jugadores.map((sl) => (sl?.jugador_id === id ? { ...sl, jugador_id: null } : sl)) })
         }
-        const cambios = { convocados: p.convocados.filter((x) => x !== id), capitan_id: p.capitan_id === id ? null : p.capitan_id ?? null }
+        const cambios = { convocados: (p.convocados || []).filter((x) => x !== id), capitan_id: p.capitan_id === id ? null : p.capitan_id ?? null }
         await db.update('partidos', { id: p.id }, cambios)
         _partidos = _partidos.map((x) => (x.id === p.id ? { ...x, ...cambios } : x))
       }
+      const desde = new Set(_partidos.filter((p) => p.fecha >= fecha).map((p) => p.id))
+      save('estadisticas', statsLocal.filter((st) => !(st.jugador_id === id && desde.has(st.partido_id))))
+      _stats = _stats.filter((st) => !(st.jugador_id === id && desde.has(st.partido_id)))
+      const sesionesDesde = new Set(load('entrenamientos', []).filter((x) => x.fecha >= fecha).map((x) => x.id))
+      const fuera = (a) => a.jugador_id === id && sesionesDesde.has(a.entrenamiento_id)
+      save('entrenamientos_asistencia', load('entrenamientos_asistencia', []).filter((a) => !fuera(a)))
+      save('entrenamientos_motivos', load('entrenamientos_motivos', []).filter((a) => !fuera(a)))
     }
-    await log('Quitó de la plantilla', 'Jugador', j.nombre)
+    if (_entrenos !== ENTRENOS_VACIO) {
+      const sesionesDesde = new Set(_entrenos.sesiones.filter((x) => x.fecha >= fecha).map((x) => x.id))
+      _entrenos = { ..._entrenos, asistencias: _entrenos.asistencias.filter((a) => !(a.jugador_id === id && sesionesDesde.has(a.entrenamiento_id))) }
+    }
+    await log(cambio ? 'Cambió la fecha de baja' : 'Quitó de la plantilla', 'Jugador', j.nombre)
     notify()
   },
 

@@ -97,6 +97,9 @@ textarea {
   background: var(--primary-mid);
 }
 
+.btn-danger { background: #c0392b; color: white; }
+.btn-danger:hover { background: #a93226; }
+
 .btn-primary:active {
   transform: scale(0.97);
 }
@@ -1478,6 +1481,7 @@ input[type="time"] {
 .tr-mark--no { background: var(--tr-no-pale); color: var(--tr-no); border: 1.5px solid var(--tr-no-line); }
 .tr-mark--pend { background: var(--gris-pale); color: var(--home-muted); border: 1.5px solid #cfd8e6; }
 .tr-mark--futura { border: 1.5px dashed var(--primary); background: white; }
+.tr-mark--fuera { background: repeating-linear-gradient(135deg, #f1f4f8 0 3px, #e2e7ef 3px 6px); color: #5f6b7a; border: 1.5px solid #c9d1dc; }
 .tr-mark__dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); border: 2px solid white; }
 
 /* Month grid */
@@ -1592,6 +1596,7 @@ input[type="time"] {
 .tr-cal__day--si { background: var(--tr-si); color: white; font-weight: 700; }
 .tr-cal__day--no { background: var(--tr-no-pale); color: var(--tr-no); border: 1.5px solid var(--tr-no-line); font-weight: 700; }
 .tr-cal__day--prog { border: 1.5px dashed var(--primary); color: var(--primary); font-weight: 600; }
+.tr-cal__day--fuera { background: repeating-linear-gradient(135deg, #f1f4f8 0 3px, #e2e7ef 3px 6px); border: 1.5px solid #c9d1dc; color: #8893a3; }
 .tr-cal__day--pend { background: var(--gris-pale); border: 1.5px solid #cfd8e6; color: var(--home-muted); }
 .tr-cal__day--partido { background: var(--navy); color: white; }
 .tr-cal__key { position: static; width: 12px; height: 12px; border-radius: 50%; display: inline-block; }

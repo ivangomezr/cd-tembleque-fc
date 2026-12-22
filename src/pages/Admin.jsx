@@ -19,6 +19,7 @@ import { votacionAbierta, mvpCierre } from '../lib/mvp'
 import Icon from '../components/Icon'
 import { StatIcon } from '../components/EventIcons'
 import { CAPITANIA, esBaja, enPlantilla, byDorsal } from '../lib/players'
+import { hoyMadrid } from '../lib/entrenamientos'
 import AppLink from '../components/AppLink'
 import CapitanPicker from '../components/CapitanPicker'
 
@@ -51,6 +52,8 @@ function AdminGuard({ children }) {
 
 // ---- Modal ----
 const Modal = ({ title, onClose, children }) => <Sheet title={title} onClose={onClose}>{children}</Sheet>
+/** '2026-12-10' → '10 dic 2026' */
+const fechaDia = (f) => new Date(`${f}T12:00:00Z`).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
 
 // ---- Panel Jugadores ----
 function PanelJugadores({ jugadores: todos, store }) {
@@ -109,11 +112,22 @@ function PanelJugadores({ jugadores: todos, store }) {
       setGuardando(false)
     }
   }
-  const quitar = (j) => {
-    if (!window.confirm(`${j.nombre} dejará de aparecer en la plantilla${j.dorsal != null ? ` y el dorsal ${j.dorsal} quedará libre` : ''}.\n\nSus partidos, goles, estadísticas, alineaciones y entrenamientos se conservan y seguirán apareciendo difuminados. Podrás reincorporarlo cuando quieras.\n\n¿Quitarlo de la plantilla?`)) return
-    haptics.medium?.()
-    setAviso('')
-    store.darDeBaja(j.id).then(() => setAviso(`${j.nombre} ya no está en la plantilla. Lo tienes en «Antiguos jugadores».`)).catch((e) => window.alert(messageFor(e)))
+  // Leaving the club (or changing the day he left): the day decides what is kept
+  const [baja, setBaja] = useState(null) // { jugador, fecha, cambio, error, guardando }
+  const quitar = (j) => setBaja({ jugador: j, fecha: hoyMadrid(), cambio: false })
+  const cambiarFecha = (j) => setBaja({ jugador: j, fecha: j.baja_fecha || hoyMadrid(), cambio: true })
+  const guardarBaja = async () => {
+    const { jugador: j, fecha, cambio } = baja
+    setBaja((b) => ({ ...b, guardando: true, error: '' }))
+    try {
+      await store.darDeBaja(j.id, fecha)
+      haptics.medium?.()
+      setBaja(null)
+      setAviso(cambio ? `Fecha de baja de ${j.nombre} cambiada al ${fechaDia(fecha)}.` : `${j.nombre} ya no está en la plantilla. Lo tienes en «Antiguos jugadores».`)
+    } catch (e) {
+      haptics.error?.()
+      setBaja((b) => ({ ...b, guardando: false, error: messageFor(e) }))
+    }
   }
   const reincorporar = (j) => {
     if (!window.confirm(`¿Reincorporar a ${j.nombre} a la plantilla?`)) return
@@ -153,7 +167,7 @@ function PanelJugadores({ jugadores: todos, store }) {
       {antiguos.length > 0 && (
         <section className="antiguos" aria-labelledby="adm-antiguos">
           <h3 id="adm-antiguos" className="antiguos__title">Antiguos jugadores <span>{antiguos.length}</span></h3>
-          <p className="antiguos__help">Ya no están en la plantilla, pero se conserva todo su historial. Aparecen difuminados en partidos, alineaciones y estadísticas.</p>
+          <p className="antiguos__help">Ya no están en la plantilla ni en las estadísticas. Se conserva su historial hasta el día de la baja: aparecen difuminados en esos partidos y entrenamientos.</p>
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             {antiguos.map((j, i) => (
               <div key={j.id} className="antiguos__row" style={{ borderBottom: i < antiguos.length - 1 ? '1px solid #e8eff8' : 'none' }}>
@@ -161,11 +175,12 @@ function PanelJugadores({ jugadores: todos, store }) {
                   <PlayerAvatar jugador={j} size={32} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>{j.nombre}</div>
-                    <div style={{ fontSize: 11, color: 'var(--gris-mid)' }}>{j.posicion}{j.dorsal != null ? ` · llevaba el #${j.dorsal}` : ''}{j.baja_fecha ? ` · se fue el ${new Date(`${j.baja_fecha}T12:00:00Z`).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</div>
+                    <div style={{ fontSize: 11, color: 'var(--gris-mid)' }}>{j.posicion}{j.dorsal != null ? ` · llevaba el #${j.dorsal}` : ''}{j.baja_fecha ? ` · baja el ${fechaDia(j.baja_fecha)}` : ''}</div>
                   </div>
                 </div>
                 <div className="antiguos__acciones">
                   <AppLink className="btn btn-sm btn-ghost" to={`/jugadores/${j.id}`}>Ver ficha</AppLink>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => cambiarFecha(j)} aria-label={`Cambiar la fecha de baja de ${j.nombre}`}>Fecha de baja</button>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => reincorporar(j)}>Reincorporar</button>
                   {isSuperAdmin && (
                     <button type="button" onClick={() => borrarDelTodo(j)} aria-label={`Borrar a ${j.nombre} del todo`} title="Borrar del todo (solo superadmin)"
@@ -176,6 +191,27 @@ function PanelJugadores({ jugadores: todos, store }) {
             ))}
           </div>
         </section>
+      )}
+      {baja && (
+        <Modal title={baja.cambio ? 'Fecha de baja' : 'Quitar de la plantilla'} onClose={() => !baja.guardando && setBaja(null)}>
+          <p style={{ fontSize: 14, marginTop: 0 }}>
+            {baja.cambio
+              ? <>¿Qué día dejó el club <b>{baja.jugador.nombre}</b>?</>
+              : <><b>{baja.jugador.nombre}</b> dejará de aparecer en la plantilla y en las estadísticas{baja.jugador.dorsal != null ? <>, y el dorsal {baja.jugador.dorsal} quedará libre</> : null}.</>}
+          </p>
+          <div className="form-group">
+            <label className="label" htmlFor="adm-baja-fecha">Fecha de baja</label>
+            <input id="adm-baja-fecha" className="input" type="date" max={hoyMadrid()} value={baja.fecha} required
+              onChange={(e) => setBaja((b) => ({ ...b, fecha: e.target.value, error: '' }))} />
+          </div>
+          <p className="antiguos__help" style={{ marginTop: 0 }}>
+            Desde ese día no aparecerá en partidos, convocatorias ni entrenamientos. Lo anterior se conserva y se verá difuminado. Podrás reincorporarlo cuando quieras.
+          </p>
+          {baja.error && <div className="alert-error" role="alert" style={{ marginBottom: 12 }}><Icon name="alert-triangle" /> {baja.error}</div>}
+          <button type="button" onClick={guardarBaja} className={`btn btn-block ${baja.cambio ? 'btn-primary' : 'btn-danger'}`} disabled={baja.guardando || !baja.fecha}>
+            {baja.guardando ? <><Icon name="loader" spin /> Guardando…</> : baja.cambio ? 'Guardar fecha' : 'Quitar de la plantilla'}
+          </button>
+        </Modal>
       )}
       {modal && (
         <Modal title={modal.mode === 'add' ? 'Nuevo jugador' : 'Editar jugador'} onClose={() => setModal(null)}>

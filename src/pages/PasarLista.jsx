@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useEntrenamientos } from '../hooks/useEntrenamientos'
 import { hoyMadrid, horaCorta, fechaLarga, MAX_MOTIVO } from '../lib/entrenamientos'
-import { byDorsal, esBaja, bajaProps } from '../lib/players'
+import { byDorsal, esBaja, bajaProps, enEquipoEl } from '../lib/players'
 import { messageFor } from '../lib/dbErrors'
 import { haptics } from '../lib/haptics'
 import AppLink from '../components/AppLink'
@@ -26,12 +26,12 @@ export default function PasarLista() {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
-  // Players in the squad, anyone who already has a record in this session, and
-  // those who left the club after that day (they were still in the team then)
+  // Players in the squad, and those who left the club after that day (they were
+  // still in the team then)
   const base = useMemo(() => {
     const registros = new Map(asistencias.filter((a) => a.entrenamiento_id === sesionId).map((a) => [a.jugador_id, a.asistio]))
     const fecha = sesiones.find((s) => s.id === sesionId)?.fecha
-    const estaba = (j) => !esBaja(j) || registros.has(j.id) || (fecha && j.baja_fecha && j.baja_fecha > fecha)
+    const estaba = (j) => !esBaja(j) || (j.baja_fecha ? !!fecha && enEquipoEl(j, fecha) : registros.has(j.id))
     return jugadores.filter(estaba).sort((a, b) => Number(esBaja(a)) - Number(esBaja(b)) || byDorsal(a, b)).map((j) => ({
       jugador: j,
       asistio: registros.has(j.id) ? registros.get(j.id) : true,
