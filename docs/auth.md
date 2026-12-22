@@ -5,7 +5,7 @@
 | Role | How you get it | Can |
 | --- | --- | --- |
 | `visitante` | No session (or a session without profile) | Read public data: matches, table, squad, stats, timeline, MVP totals |
-| `jugador` | Account linked to a row of `jugadores` | Everything above + vote MVP **as himself**, only in played matches, for a teammate who took part; see private player notes |
+| `jugador` | Account linked to a row of `jugadores` (while he is in the squad: a player who left the club is treated as a visitor) | Everything above + vote MVP **as himself**, only in played matches, for a teammate who took part; see private player notes |
 | `admin` | Assigned from a trusted context | Manage matches, timeline, lineups, stats, squad, league, sponsors, season settings |
 | `superadmin` | Assigned from a trusted context | Admin + create/close seasons + read the activity log |
 | `presidente` | Assigned from a trusted context | Read only: what a player sees + the reasons of training absences. Writes nothing (no admin panel) |

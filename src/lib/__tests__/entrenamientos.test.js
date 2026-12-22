@@ -80,6 +80,15 @@ describe('asistencia', () => {
     expect(r.resumen).toMatchObject({ sesiones: 4, celebradas: 3, media: 67 })
     expect(r.resumen.proxima.id).toBe(5)
   })
+  it('rejilla: quien ya no está en el club sale solo en los meses en que tiene registros', () => {
+    const conBaja = [...jugadores, { id: 5, nombre: 'Kiran', dorsal: 2, activo: false }]
+    const asis = [...asistencias, { entrenamiento_id: 1, jugador_id: 5, asistio: true }]
+    const dic = rejillaMes('2026-12', { sesiones, asistencias: asis, jugadores: conBaja, hoy: '2026-12-12' })
+    expect(dic.filas.map((f) => f.jugador.id)).toEqual([7, 8, 5]) // al final
+    expect(dic.filas[2]).toMatchObject({ baja: true, celdas: [true, null, null, null] })
+    const ene = rejillaMes('2027-01', { sesiones: [ses(9, '2027-01-05')], asistencias: asis, jugadores: conBaja, hoy: '2027-01-06' })
+    expect(ene.filas.map((f) => f.jugador.id)).toEqual([7, 8])
+  })
   it('estado de una sesión', () => {
     expect(estadoSesion(ses(1, '2026-12-10'), { hoy: '2026-12-10' })).toBe('pendiente')
     expect(estadoSesion(ses(1, '2026-12-10'), { hoy: '2026-12-10', conLista: true })).toBe('celebrada')

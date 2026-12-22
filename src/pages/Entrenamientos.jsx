@@ -9,6 +9,7 @@ import AppLink from '../components/AppLink'
 import PlayerAvatar from '../components/PlayerAvatar'
 import Icon from '../components/Icon'
 import SoloMiembros from '../components/SoloMiembros'
+import NotaBajas from '../components/NotaBajas'
 
 const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -108,7 +109,7 @@ export default function Entrenamientos() {
               </thead>
               <tbody>
                 {filas.map((f) => (
-                  <tr key={f.jugador.id}>
+                  <tr key={f.jugador.id} className={f.baja ? 'is-baja' : undefined} title={f.baja ? 'Ya no está en el club' : undefined}>
                     <th scope="row" className="tr-grid__name">
                       <AppLink to={`/jugadores/${f.jugador.id}?tab=entrenos`}>
                         <PlayerAvatar jugador={f.jugador} size={28} />
@@ -129,6 +130,7 @@ export default function Entrenamientos() {
         </section>
       )}
 
+      {filas.some((f) => f.baja) && <NotaBajas jugadores={filas.map((f) => f.jugador)} />}
       <ul className="tr-legend" aria-label="Leyenda">
         <li><Marca valor size={14} /> Asistió</li>
         <li><Marca valor={false} size={14} /> No asistió</li>

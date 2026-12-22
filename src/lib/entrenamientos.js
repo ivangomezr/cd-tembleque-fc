@@ -6,7 +6,7 @@
  * as Postgres returns them). Details: docs/entrenamientos.md.
  */
 import { ValidationError, textoOk, isIsoDate, isHora } from './validation'
-import { byDorsal } from './players'
+import { byDorsal, esBaja } from './players'
 
 export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] // index = ISO weekday - 1
 export const DIAS_CORTOS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -132,17 +132,20 @@ export function resumenJugador(jugadorId, sesiones = [], asistencias = []) {
 
 /**
  * Month grid: one column per session of the month (not cancelled), one row per
- * active player. Cells: true (attended) | false (did not) | null (no record).
+ * player in the squad, plus those who left the club but have a record that
+ * month (flag `baja`). Cells: true (attended) | false (did not) | null (no record).
  */
 export function rejillaMes(mes, { sesiones = [], asistencias = [], jugadores = [], hoy } = {}) {
   const idx = indexarAsistencias(asistencias)
   const columnas = sesiones.filter((s) => mesDe(s.fecha) === mes && !s.cancelado).sort(porFechaHora)
     .map((s) => ({ ...s, estado: estadoSesion(s, { hoy, conLista: idx.has(s.id) }) }))
-  const filas = jugadores.filter((j) => j.activo !== false).sort(byDorsal).map((j) => {
-    const celdas = columnas.map((s) => idx.get(s.id)?.get(j.id) ?? null)
-    const r = resumenJugador(j.id, columnas, idx)
-    return { jugador: j, celdas, asistidos: r.asistidos, total: r.total, pct: r.pct }
-  })
+  const conRegistro = (j) => columnas.some((s) => idx.get(s.id)?.has(j.id))
+  const filas = jugadores.filter((j) => !esBaja(j) || conRegistro(j))
+    .sort((a, b) => Number(esBaja(a)) - Number(esBaja(b)) || byDorsal(a, b)).map((j) => {
+      const celdas = columnas.map((s) => idx.get(s.id)?.get(j.id) ?? null)
+      const r = resumenJugador(j.id, columnas, idx)
+      return { jugador: j, baja: esBaja(j), celdas, asistidos: r.asistidos, total: r.total, pct: r.pct }
+    })
   let presentes = 0, registros = 0
   for (const f of filas) { presentes += f.asistidos; registros += f.total }
   const proxima = sesiones.filter((s) => !s.cancelado && s.fecha >= hoy).sort(porFechaHora)[0] || null

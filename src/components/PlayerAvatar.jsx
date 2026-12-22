@@ -1,4 +1,4 @@
-import { initials } from '../lib/players'
+import { initials, esBaja } from '../lib/players'
 import { avatarSrc } from '../lib/images'
 
 /**
@@ -17,7 +17,7 @@ export default function PlayerAvatar({ jugador, size = 32, ring = true, classNam
   // Cloudinary photos: cropped around the face on the server. Others: CSS zoom on the top of the photo.
   const { src, faceCrop } = avatarSrc(jugador?.foto_url, size)
   return (
-    <span className={`p-avatar${ring ? ' p-avatar--ring' : ''}${jugador?.foto_url ? '' : ' p-avatar--empty'}${faceCrop ? ' p-avatar--face' : ''} ${className}`} style={style} aria-hidden="true">
+    <span className={`p-avatar${ring ? ' p-avatar--ring' : ''}${esBaja(jugador) ? ' p-avatar--baja' : ''}${jugador?.foto_url ? '' : ' p-avatar--empty'}${faceCrop ? ' p-avatar--face' : ''} ${className}`} style={style} aria-hidden="true">
       {jugador?.foto_url
         ? <img src={src} alt="" loading="lazy" decoding="async" onError={(e) => { if (e.currentTarget.src !== jugador.foto_url) e.currentTarget.src = jugador.foto_url }} />
         : initials(jugador?.nombre)}

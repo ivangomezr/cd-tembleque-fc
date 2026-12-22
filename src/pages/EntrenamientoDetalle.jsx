@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useEntrenamientos } from '../hooks/useEntrenamientos'
 import { hoyMadrid, horaCorta, fechaLarga, estadoSesion, movidaDesde, nombreCorto } from '../lib/entrenamientos'
-import { byDorsal } from '../lib/players'
+import { byDorsal, bajaProps } from '../lib/players'
 import AppLink from '../components/AppLink'
 import PlayerAvatar from '../components/PlayerAvatar'
 import Icon from '../components/Icon'
@@ -86,7 +86,7 @@ export default function EntrenamientoDetalle() {
                 {lista.no.map((r) => {
                   const motivo = verMotivos ? motivos.get(`${sesion.id}-${r.jugador_id}`) : null
                   return (
-                    <li key={r.jugador_id}>
+                    <li key={r.jugador_id} {...bajaProps(r.jugador)}>
                       <PlayerAvatar jugador={r.jugador} size={34} />
                       <div>
                         <AppLink to={`/jugadores/${r.jugador_id}?tab=entrenos`} className="tr-absent__name">{r.jugador.nombre}</AppLink>
@@ -106,7 +106,7 @@ export default function EntrenamientoDetalle() {
             <h2 id="tr-si" className="tr-section__title tr-section__title--si">Asistieron · {lista.si.length}</h2>
             <ul className="tr-chips">
               {lista.si.map((r) => (
-                <li key={r.jugador_id}><AppLink to={`/jugadores/${r.jugador_id}?tab=entrenos`}>{nombreCorto(r.jugador.nombre)}</AppLink></li>
+                <li key={r.jugador_id} {...bajaProps(r.jugador)}><AppLink to={`/jugadores/${r.jugador_id}?tab=entrenos`}>{nombreCorto(r.jugador.nombre)}</AppLink></li>
               ))}
             </ul>
           </section>

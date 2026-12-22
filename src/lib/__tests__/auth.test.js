@@ -191,6 +191,19 @@ describe('authentication', () => {
     expect(svc.getState().session).toBeNull()
   })
 
+  it('a player who left the club is a visitor and cannot sign in', async () => {
+    expect(roleFromProfile(session('u'), { rol: 'jugador', jugador_id: 7, jugadores: { activo: false } })).toBe(ROLES.VISITANTE)
+    expect(roleFromProfile(session('u'), { rol: 'jugador', jugador_id: 7, jugadores: { activo: true } })).toBe(ROLES.JUGADOR)
+    expect(roleFromProfile(session('u'), { rol: 'admin', jugador_id: 7, jugadores: { activo: false } })).toBe(ROLES.ADMIN)
+    const c = fakeClient({ accounts, profiles: { ...profiles, 'u-player': { rol: 'jugador', jugador_id: 7, jugadores: { activo: false } } } })
+    const svc = createAuthService(c, { playerDomain: DOMAIN, storage: memoryStorage() })
+    await svc.init()
+    let msg = ''
+    try { await svc.signInPlayer(7, '12345678') } catch (e) { msg = e.message }
+    expect(msg).toMatch(/Ya no estás en la plantilla/)
+    expect(svc.getState().session).toBeNull()
+  })
+
   it('logs an admin in with email and password and reads the role from the profile', async () => {
     const svc = createAuthService(fakeClient({ accounts, profiles }), { playerDomain: DOMAIN, storage: memoryStorage() })
     await svc.init()

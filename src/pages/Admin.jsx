@@ -18,7 +18,8 @@ import PlayerAvatar from '../components/PlayerAvatar'
 import { votacionAbierta, mvpCierre } from '../lib/mvp'
 import Icon from '../components/Icon'
 import { StatIcon } from '../components/EventIcons'
-import { CAPITANIA } from '../lib/players'
+import { CAPITANIA, esBaja, enPlantilla, byDorsal } from '../lib/players'
+import AppLink from '../components/AppLink'
 import CapitanPicker from '../components/CapitanPicker'
 
 function initials(n) { return n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() }
@@ -52,7 +53,12 @@ function AdminGuard({ children }) {
 const Modal = ({ title, onClose, children }) => <Sheet title={title} onClose={onClose}>{children}</Sheet>
 
 // ---- Panel Jugadores ----
-function PanelJugadores({ jugadores, store }) {
+function PanelJugadores({ jugadores: todos, store }) {
+  const { isSuperAdmin } = useAuth()
+  // The squad; players who left keep their history and are listed apart
+  const jugadores = todos.filter(enPlantilla).sort(byDorsal)
+  const antiguos = todos.filter(esBaja).sort((a, b) => (b.baja_fecha || '').localeCompare(a.baja_fecha || '') || a.nombre.localeCompare(b.nombre, 'es'))
+  const [aviso, setAviso] = useState('')
   const [modal, setModal] = useState(null)
   const empty = { nombre: '', posicion: 'Delantero', dorsal: '', foto_url: '', capitania: null }
   const [form, setForm] = useState(empty)
@@ -103,7 +109,25 @@ function PanelJugadores({ jugadores, store }) {
       setGuardando(false)
     }
   }
-  const del = (id) => { if (window.confirm('¿Eliminar jugador y todas sus estadísticas?')) { haptics.error(); store.deleteJugador(id).catch((e) => window.alert(messageFor(e))) } }
+  const quitar = (j) => {
+    if (!window.confirm(`${j.nombre} dejará de aparecer en la plantilla${j.dorsal != null ? ` y el dorsal ${j.dorsal} quedará libre` : ''}.\n\nSus partidos, goles, estadísticas, alineaciones y entrenamientos se conservan y seguirán apareciendo difuminados. Podrás reincorporarlo cuando quieras.\n\n¿Quitarlo de la plantilla?`)) return
+    haptics.medium?.()
+    setAviso('')
+    store.darDeBaja(j.id).then(() => setAviso(`${j.nombre} ya no está en la plantilla. Lo tienes en «Antiguos jugadores».`)).catch((e) => window.alert(messageFor(e)))
+  }
+  const reincorporar = (j) => {
+    if (!window.confirm(`¿Reincorporar a ${j.nombre} a la plantilla?`)) return
+    setAviso('')
+    store.reincorporarJugador(j.id)
+      .then(({ sinDorsal }) => setAviso(sinDorsal ? `${j.nombre} vuelve a la plantilla sin dorsal: el ${j.dorsal} lo lleva ahora otro jugador. Asígnale uno con «Editar».` : `${j.nombre} vuelve a la plantilla.`))
+      .catch((e) => window.alert(messageFor(e)))
+  }
+  const borrarDelTodo = (j) => {
+    if (!window.confirm(`¿Borrar a ${j.nombre} DEL TODO?\n\nSe eliminarán también sus estadísticas, sus votos y su asistencia a entrenamientos, y saldrá de las convocatorias y alineaciones. No se puede deshacer.`)) return
+    if (window.prompt(`Para confirmarlo, escribe BORRAR`) !== 'BORRAR') return
+    haptics.error?.()
+    store.deleteJugador(j.id).catch((e) => window.alert(messageFor(e)))
+  }
 
   return (
     <div>
@@ -117,13 +141,42 @@ function PanelJugadores({ jugadores, store }) {
             <Avatar jugador={j} size="sm" />
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 14, fontWeight: 600 }}>{j.nombre}</div>
-              <div style={{ fontSize: 11, color: 'var(--gris-mid)' }}>{j.posicion} · #{j.dorsal}{CAPITANIA[j.capitania] && <span className="with-icon" style={{ gap: 2, marginLeft: 6, color: 'var(--primary)', fontWeight: 700 }}><Icon name="captain" /> {CAPITANIA[j.capitania].label}</span>}</div>
+              <div style={{ fontSize: 11, color: 'var(--gris-mid)' }}>{j.posicion} · {j.dorsal != null ? `#${j.dorsal}` : 'sin dorsal'}{CAPITANIA[j.capitania] && <span className="with-icon" style={{ gap: 2, marginLeft: 6, color: 'var(--primary)', fontWeight: 700 }}><Icon name="captain" /> {CAPITANIA[j.capitania].label}</span>}</div>
             </div>
             <button onClick={() => openEdit(j)} style={{ background: 'none', border: '1px solid #b9cbe2', borderRadius: 8, padding: '4px 10px', fontSize: 12, cursor: 'pointer', color: 'var(--primary)' }}>Editar</button>
-            <button onClick={() => del(j.id)} aria-label={`Eliminar a ${j.nombre}`} style={{ background: 'none', border: '1px solid #fcc', borderRadius: 8, padding: '4px 10px', fontSize: 12, cursor: 'pointer', color: '#c0392b', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={14} /></button>
+            <button onClick={() => quitar(j)} aria-label={`Quitar a ${j.nombre} de la plantilla`} title="Quitar de la plantilla" style={{ background: 'none', border: '1px solid #fcc', borderRadius: 8, padding: '4px 10px', fontSize: 12, cursor: 'pointer', color: '#c0392b', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={14} /></button>
           </div>
         ))}
       </div>
+      {aviso && <p className="baja-aviso" role="status"><Icon name="check" /> {aviso}</p>}
+
+      {antiguos.length > 0 && (
+        <section className="antiguos" aria-labelledby="adm-antiguos">
+          <h3 id="adm-antiguos" className="antiguos__title">Antiguos jugadores <span>{antiguos.length}</span></h3>
+          <p className="antiguos__help">Ya no están en la plantilla, pero se conserva todo su historial. Aparecen difuminados en partidos, alineaciones y estadísticas.</p>
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            {antiguos.map((j, i) => (
+              <div key={j.id} className="antiguos__row" style={{ borderBottom: i < antiguos.length - 1 ? '1px solid #e8eff8' : 'none' }}>
+                <div className="antiguos__who">
+                  <PlayerAvatar jugador={j} size={32} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>{j.nombre}</div>
+                    <div style={{ fontSize: 11, color: 'var(--gris-mid)' }}>{j.posicion}{j.dorsal != null ? ` · llevaba el #${j.dorsal}` : ''}{j.baja_fecha ? ` · se fue el ${new Date(`${j.baja_fecha}T12:00:00Z`).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</div>
+                  </div>
+                </div>
+                <div className="antiguos__acciones">
+                  <AppLink className="btn btn-sm btn-ghost" to={`/jugadores/${j.id}`}>Ver ficha</AppLink>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => reincorporar(j)}>Reincorporar</button>
+                  {isSuperAdmin && (
+                    <button type="button" onClick={() => borrarDelTodo(j)} aria-label={`Borrar a ${j.nombre} del todo`} title="Borrar del todo (solo superadmin)"
+                      style={{ background: 'none', border: '1px solid #fcc', borderRadius: 8, padding: '4px 10px', minHeight: 34, cursor: 'pointer', color: '#c0392b', display: 'inline-flex', alignItems: 'center' }}><Icon name="trash" size={14} /></button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {modal && (
         <Modal title={modal.mode === 'add' ? 'Nuevo jugador' : 'Editar jugador'} onClose={() => setModal(null)}>
           <div className="form-group"><label className="label">Nombre</label><input className="input" value={form.nombre} maxLength={LIMITS.nombreJugador} onChange={e => set('nombre', e.target.value)} placeholder="Nombre completo" autoFocus /></div>
@@ -572,7 +625,7 @@ function PanelStats({ jugadores, partidos, stats, store }) {
   const esPortero = jugadores.find(j => j.id === Number(form.jugador_id))?.posicion === 'Portero'
   // With a call-up, only called-up players can have stats or be MVP (same rule as the database)
   const convocadosIds = (partidoActual?.convocados || []).map(Number)
-  const elegiblesStats = convocadosIds.length ? jugadores.filter(j => convocadosIds.includes(j.id)) : jugadores
+  const elegiblesStats = convocadosIds.length ? jugadores.filter(j => convocadosIds.includes(j.id)) : jugadores.filter(j => enPlantilla(j) || statsDelPartido.some(s => s.jugador_id === j.id))
   const participantes = convocadosIds.length
     ? jugadores.filter(j => convocadosIds.includes(j.id) || statsDelPartido.some(s => s.jugador_id === j.id && s.minutos > 0) || j.id === Number(mvpSel))
     : jugadores

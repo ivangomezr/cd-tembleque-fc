@@ -42,9 +42,14 @@ export const can = (role, permission) => hasRole(role, PERMISSIONS[permission])
 /** Reasons of training absences: the board and the president (RLS: ve_motivos). */
 export const canSeeTrainingNotes = (role) => role === ROLES.ADMIN || role === ROLES.SUPERADMIN || role === ROLES.PRESIDENTE
 
-/** Role for a session + profile. Authenticated users without a profile are visitors. */
+/**
+ * Role for a session + profile. Authenticated users without a profile are
+ * visitors, and so is a player account whose player left the club
+ * (`profile.jugadores.activo === false`; the database agrees: es_miembro).
+ */
 export function roleFromProfile(session, profile) {
   if (!session) return ROLES.VISITANTE
+  if (profile?.rol === ROLES.JUGADOR && profile?.jugadores?.activo === false) return ROLES.VISITANTE
   const r = profile?.rol
   return r === ROLES.JUGADOR || r === ROLES.ADMIN || r === ROLES.SUPERADMIN || r === ROLES.PRESIDENTE ? r : ROLES.VISITANTE
 }
@@ -114,11 +119,10 @@ export function createAuthService(client, { playerDomain = DEFAULT_PLAYER_DOMAIN
   }
 
   async function loadProfile(userId) {
-    const { data, error } = await client
-      .from('perfiles')
-      .select('rol, jugador_id, nombre')
-      .eq('user_id', userId)
-      .maybeSingle()
+    const query = (columns) => client.from('perfiles').select(columns).eq('user_id', userId).maybeSingle()
+    // With the player's `activo` (a player who left is no longer a member)
+    let { data, error } = await query('rol, jugador_id, nombre, jugadores(activo)')
+    if (error) ({ data, error } = await query('rol, jugador_id, nombre')) // never lock people out over the join
     if (error) throw error
     return data || null
   }
@@ -213,6 +217,10 @@ export function createAuthService(client, { playerDomain = DEFAULT_PLAYER_DOMAIN
       const email = playerEmail(jugadorId, playerDomain)
       const { data, error } = await client.auth.signInWithPassword({ email, password: String(pin) })
       await finishSignIn(data, error)
+      if (state.role === ROLES.VISITANTE && state.jugadorId === Number(jugadorId)) {
+        await this.signOut()
+        throw new Error('Ya no estás en la plantilla del club. Si es un error, habla con el administrador.')
+      }
       if (state.jugadorId !== Number(jugadorId)) {
         // Account exists but is not linked to that player: refuse and clean up.
         await this.signOut()

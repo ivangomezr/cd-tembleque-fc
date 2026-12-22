@@ -64,6 +64,7 @@ The official app of **CD Tembleque FC**, a football club in **Segunda Autonómic
 - **"Close the match" flow**. The result, the stats, the MVP vote and the push notification go out together. This only happens once the line-up, the timeline and the MVP candidates are ready, so fans never see half-finished data.
 - **Push notifications** with the final result and a link to vote.
 - **Training attendance** (members only): the fixed weekly schedule creates the sessions, the coach takes the list in a minute (attended / did not, with an optional reason), and everyone sees a month grid of the team and a calendar on each player's page. Reasons are only for the board and the president.
+- **Players who leave the club** are not deleted: their history stays and they appear faded wherever they show up; their shirt number is free again ([docs/bajas.md](docs/bajas.md)).
 - **Admin panel**: matches, stats, squad, league (teams, results, zones), seasons, sponsors and an activity log.
 - **Installable PWA** with offline caching, haptic feedback and pull-to-refresh.
 

@@ -15,6 +15,22 @@ export const ESTADOS = {
   baja: { icono: 'zzz', label: 'Baja', color: '#5f6b7a' },
 }
 
+/**
+ * Players who left the club stay in the database (activo = false) so their
+ * history is kept; the app shows them faded wherever they appear.
+ */
+export const esBaja = (j) => j?.activo === false
+export const enPlantilla = (j) => !!j && j.activo !== false
+/** 'Ya no está en el club (desde el 22 de diciembre de 2026)' */
+export function textoBaja(j) {
+  if (!esBaja(j)) return ''
+  const d = j.baja_fecha ? new Date(`${j.baja_fecha}T12:00:00Z`) : null
+  const desde = d && !Number.isNaN(d.getTime()) ? ` (desde el ${d.toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })})` : ''
+  return `Ya no está en el club${desde}`
+}
+/** Props for the element that shows a player: faded class + tooltip when he left. */
+export const bajaProps = (j, clase = '') => (esBaja(j) ? { className: `${clase} is-baja`.trim(), title: textoBaja(j) } : clase ? { className: clase } : {})
+
 /** By shirt number (players without one go last, then by name). */
 /** Squad captaincy (jugadores.capitania). */
 export const CAPITANIA = {
