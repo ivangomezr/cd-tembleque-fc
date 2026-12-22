@@ -159,9 +159,11 @@ const normalizeStat = (s) => ({
   titular: !!s.titular,
 })
 
+const normalizePartido = (p) => ({ ...p, jugado: !!p.jugado, convocados: p.convocados || [], equipacion: p.equipacion || DEFAULT_KIT })
+
 /** Columns of `jugadores` readable by visitors (see migration 20261017120000_db_hardening). */
 /** Player columns anyone may read (must match the column grants for anon in the migrations). */
-export const JUGADOR_PUBLIC_COLUMNS = 'id, nombre, posicion, dorsal, foto_url, estado, activo, created_at, capitania'
+export const JUGADOR_PUBLIC_COLUMNS = 'id, nombre, posicion, dorsal, foto_url, estado, activo, created_at, capitania, baja_fecha'
 
 const sortEquipos = (list) => [...list].sort((a, b) => a.nombre.localeCompare(b.nombre))
 
@@ -227,7 +229,7 @@ export const store = {
       db.select('partidos_liga', filtro),
     ])
     _jugadores = jugadores.map((j) => ({ ...j, estado: j.estado || 'disponible', estado_desc: j.estado_desc || _privado.get(j.id) || null }))
-    _partidos = partidos.map((p) => ({ ...p, jugado: !!p.jugado, convocados: p.convocados || [], equipacion: p.equipacion || DEFAULT_KIT }))
+    _partidos = partidos.map(normalizePartido)
     _stats = stats.map(normalizeStat)
     _equipos = sortEquipos(equipos)
     _partidosLiga = partidosLiga
@@ -353,6 +355,56 @@ export const store = {
     await log('Editó', 'Jugador', data.nombre)
     notify()
   },
+  /**
+   * The player leaves the club: he is no longer in the squad and his number is
+   * free, but his history stays (stats, line-ups, timeline, MVPs, trainings).
+   * He is taken out of the matches still to be played (migration 20261222000000).
+   */
+  async darDeBaja(id) {
+    const j = _jugadores.find((x) => x.id === id)
+    if (!j || j.activo === false) return
+    if (USE_SUPABASE) {
+      await db.update('jugadores', { id }, { activo: false })
+      // The database sets the date, drops the captaincy and cleans the next matches: read them back
+      const [fila] = await db.select('jugadores', { id }, JUGADOR_PUBLIC_COLUMNS)
+      _jugadores = _jugadores.map((x) => (x.id === id ? { ...x, ...(fila || { activo: false }) } : x))
+      if (tid()) _partidos = (await db.select('partidos', { temporada_id: tid() })).map(normalizePartido)
+    } else {
+      const patch = { activo: false, baja_fecha: hoyMadrid(), capitania: null }
+      await db.update('jugadores', { id }, patch)
+      _jugadores = _jugadores.map((x) => (x.id === id ? { ...x, ...patch } : x))
+      const eventos = load('eventos_partido', [])
+      const statsLocal = load('estadisticas', [])
+      for (const p of _partidos.filter((x) => !x.jugado && (x.convocados || []).includes(id))) {
+        const enUso = eventos.some((e) => e.partido_id === p.id && (e.jugador_id === id || e.jugador2_id === id)) ||
+          statsLocal.some((st) => st.partido_id === p.id && st.jugador_id === id)
+        if (enUso) continue
+        for (const a of load('alineaciones', []).filter((x) => x.partido_id === p.id && (x.jugadores || []).some((sl) => sl?.jugador_id === id))) {
+          await db.update('alineaciones', { id: a.id }, { jugadores: a.jugadores.map((sl) => (sl?.jugador_id === id ? { ...sl, jugador_id: null } : sl)) })
+        }
+        const cambios = { convocados: p.convocados.filter((x) => x !== id), capitan_id: p.capitan_id === id ? null : p.capitan_id ?? null }
+        await db.update('partidos', { id: p.id }, cambios)
+        _partidos = _partidos.map((x) => (x.id === p.id ? { ...x, ...cambios } : x))
+      }
+    }
+    await log('Quitó de la plantilla', 'Jugador', j.nombre)
+    notify()
+  },
+
+  /** Back in the squad. If someone took his number meanwhile, he comes back without one. */
+  async reincorporarJugador(id) {
+    const j = _jugadores.find((x) => x.id === id)
+    if (!j || j.activo !== false) return { sinDorsal: false }
+    const sinDorsal = j.dorsal != null && _jugadores.some((x) => x.id !== id && x.activo !== false && x.dorsal === j.dorsal)
+    const patch = { activo: true, baja_fecha: null, ...(sinDorsal ? { dorsal: null } : {}) }
+    await db.update('jugadores', { id }, patch)
+    _jugadores = _jugadores.map((x) => (x.id === id ? { ...x, ...patch } : x))
+    await log('Reincorporó', 'Jugador', j.nombre)
+    notify()
+    return { sinDorsal }
+  },
+
+  /** Deletes the player and his whole history for good (superadmin only in the database). */
   async deleteJugador(id) {
     const j = _jugadores.find((x) => x.id === id)
     await db.remove('jugadores', { id })
@@ -369,7 +421,7 @@ export const store = {
     _partidos = _partidos.map((p) => ((p.convocados || []).includes(id) ? { ...p, convocados: p.convocados.filter((x) => x !== id) } : p))
     _jugadores = _jugadores.filter((x) => x.id !== id)
     _stats = _stats.filter((s) => s.jugador_id !== id)
-    await log('Eliminó', 'Jugador', j?.nombre || String(id))
+    await log('Eliminó del todo', 'Jugador', j?.nombre || String(id))
     notify()
   },
   async subirFotoJugador(_jugador_id, archivo) {

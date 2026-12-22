@@ -66,7 +66,7 @@ export default function LoginSheet({ jugadores, onClose, onSuccess }) {
                   <label className="label" htmlFor="login-jugador">Tu nombre</label>
                   <select id="login-jugador" className="select" value={jugadorSel} onChange={(e) => { setJugadorSel(e.target.value); setError('') }}>
                     <option value="">Selecciona tu nombre…</option>
-                    {[...jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((j) => (
+                    {jugadores.filter((j) => j.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((j) => (
                       <option key={j.id} value={j.id}>{j.nombre}{j.dorsal ? ` — #${j.dorsal}` : ''}</option>
                     ))}
                   </select>

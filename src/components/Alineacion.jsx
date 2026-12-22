@@ -4,7 +4,7 @@ import Sheet from './Sheet'
 import { messageFor } from '../lib/dbErrors'
 import Icon from './Icon'
 import CapitanPicker from './CapitanPicker'
-import { candidatosCapitan } from '../lib/players'
+import { candidatosCapitan, bajaProps, enPlantilla } from '../lib/players'
 
 /** Football 11 formations: outfield lines from defence to attack. */
 export const FORMACIONES = {
@@ -63,7 +63,7 @@ function Campo({ slots, jugadores, formacion, onSlotClick, mvpId, badges = {}, k
             const j = slot.jugador_id ? get(slot.jugador_id) : null
             const click = onSlotClick ? () => onSlotClick(slot) : undefined
             return (
-              <div key={slot.posicion} onClick={click} style={{ cursor: click ? 'pointer' : 'default' }}>
+              <div key={slot.posicion} onClick={click} {...(j ? bajaProps(j) : {})} style={{ cursor: click ? 'pointer' : 'default' }}>
                 {j ? (
                   <Camiseta nombre={j.nombre} dorsal={j.dorsal} pequeña={n >= 4} destacado={j.id === mvpId} badge={badges[j.id]} kit={kit} portero={linea === 0} capitan={j.id === capitanId} />
                 ) : (
@@ -116,7 +116,7 @@ function Editor({ inicial, jugadores, elegibles, onSave, onClose, kit, capitanIn
       setGuardando(false)
     }
   }
-  const pool = (elegibles?.length ? elegibles : jugadores)
+  const pool = (elegibles?.length ? elegibles : jugadores.filter(enPlantilla))
   const total = lineas(formacion).length
 
   return (
@@ -140,7 +140,7 @@ function Editor({ inicial, jugadores, elegibles, onSave, onClose, kit, capitanIn
             {pool.filter((j) => !usados.has(j.id) || j.id === slotSel.jugador_id)
               .sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99))
               .map((j) => (
-                <button key={j.id} onClick={() => asignar(j.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${j.id === slotSel.jugador_id ? 'var(--primary)' : '#e1e8f2'}`, background: j.id === slotSel.jugador_id ? 'var(--primary-pale)' : 'white', textAlign: 'left' }}>
+                <button key={j.id} onClick={() => asignar(j.id)} {...bajaProps(j)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${j.id === slotSel.jugador_id ? 'var(--primary)' : '#e1e8f2'}`, background: j.id === slotSel.jugador_id ? 'var(--primary-pale)' : 'white', textAlign: 'left' }}>
                   <span style={{ fontFamily: 'Bebas Neue', fontSize: 20, width: 26, color: 'var(--primary)' }}>{j.dorsal}</span>
                   <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{j.nombre}</span>
                   <span style={{ fontSize: 11, color: 'var(--gris-mid)' }}>{j.posicion}</span>

@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../hooks/useStore'
 import { useAuth } from '../hooks/useAuth'
 import { playerTotals, fmtMin } from '../lib/playerTotals'
-import { ESTADOS, POS_CLASS, CAPITANIA, byDorsal, splitName, playerMatchLog, rankIn } from '../lib/players'
+import { ESTADOS, POS_CLASS, CAPITANIA, byDorsal, splitName, playerMatchLog, rankIn, esBaja, textoBaja } from '../lib/players'
 import { ShirtSvg } from '../components/Camiseta'
 import TeamCrest from '../components/TeamCrest'
 import PlayerEditSheet from '../components/PlayerEditSheet'
@@ -104,7 +104,7 @@ export default function JugadorDetalle() {
       </nav>
 
       {/* Header */}
-      <section className="player-hero" aria-labelledby="player-name">
+      <section className={`player-hero${esBaja(j) ? ' player-hero--baja' : ''}`} aria-labelledby="player-name">
         <div className="player-hero__media" aria-hidden="true">
           {j.dorsal != null && <span className="player-hero__ghost">{j.dorsal}</span>}
           {j.foto_url
@@ -119,14 +119,16 @@ export default function JugadorDetalle() {
           <div className="player-hero__tags">
             {j.dorsal != null && <span className="sr-only">Dorsal {j.dorsal}.</span>}
             {j.posicion && <span className={`pos-pill ${POS_CLASS[j.posicion]}`}>{j.posicion}</span>}
-            <span className="player-tag" style={estado?.color ? { color: estado.color, background: 'white' } : undefined}>
+            {esBaja(j) && <span className="player-tag player-tag--baja">Ya no está en el club</span>}
+            {!esBaja(j) && <span className="player-tag" style={estado?.color ? { color: estado.color, background: 'white' } : undefined}>
               {estado?.icono && <Icon name={estado.icono} />} {estado?.label || 'Disponible'}
-            </span>
+            </span>}
             {CAPITANIA[j.capitania] && <span className={`player-tag player-tag--cap player-tag--cap-${j.capitania}`}><Icon name="captain-filled" /> {CAPITANIA[j.capitania].label}</span>}
             {mvps > 0 && <span className="player-tag player-tag--gold"><Icon name="star-filled" /> MVP ×{mvps}</span>}
           </div>
-          {j.estado !== 'disponible' && j.estado_desc && <p className="player-hero__note">{j.estado_desc}</p>}
-          {isAdmin && <button type="button" className="btn btn-sm player-hero__edit" onClick={() => setEditando(true)}><span className="with-icon"><Icon name="pencil" /> Editar jugador</span></button>}
+          {esBaja(j) && <p className="player-hero__note">{textoBaja(j)}. Su historial en el club se conserva.</p>}
+          {!esBaja(j) && j.estado !== 'disponible' && j.estado_desc && <p className="player-hero__note">{j.estado_desc}</p>}
+          {isAdmin && !esBaja(j) && <button type="button" className="btn btn-sm player-hero__edit" onClick={() => setEditando(true)}><span className="with-icon"><Icon name="pencil" /> Editar jugador</span></button>}
         </div>
       </section>
 

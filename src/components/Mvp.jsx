@@ -8,6 +8,7 @@ import { haptics } from '../lib/haptics'
 import { votacionAbierta, tiempoRestante, porcentaje, candidatosMvp } from '../lib/mvp'
 import { compartirMvp } from '../lib/shareMvp'
 import Icon from './Icon'
+import { esBaja, textoBaja, bajaProps } from '../lib/players'
 
 const corto = (nombre = '') => {
   const [a, ...r] = nombre.trim().split(/\s+/)
@@ -74,7 +75,7 @@ export function MvpVoteSheet({ partido, votacion, onVoted, onClose }) {
           <div className="mvp-grid" role="radiogroup" aria-label="Jugadores">
             {visibles.map((j) => (
               <button key={j.id} type="button" role="radio" aria-checked={sel === j.id}
-                className={`mvp-pick${sel === j.id ? ' mvp-pick--sel' : ''}`} onClick={() => setSel(j.id)}>
+                className={`mvp-pick${sel === j.id ? ' mvp-pick--sel' : ''}${esBaja(j) ? ' is-baja' : ''}`} title={textoBaja(j) || undefined} onClick={() => setSel(j.id)}>
                 <PlayerAvatar jugador={j} size={48} />
                 <span className="mvp-pick__name">{corto(j.nombre)}</span>
                 <span className="mvp-pick__meta">
@@ -115,7 +116,7 @@ export function MvpResults({ votacion, max = 5, titulo = 'Votación en directo' 
           {filas.map((r) => {
             const pct = porcentaje(r.votos, votacion.total)
             return (
-              <li key={r.jugador_id} className={votacion.miVoto === r.jugador_id ? 'mine' : ''}>
+              <li key={r.jugador_id} className={`${votacion.miVoto === r.jugador_id ? 'mine' : ''}${esBaja(r.jugador) ? ' is-baja' : ''}`} title={textoBaja(r.jugador) || undefined}>
                 <PlayerAvatar jugador={r.jugador} size={34} />
                 <div className="mvp-results__bar">
                   <span className="mvp-results__name">{r.jugador.nombre}{votacion.miVoto === r.jugador_id && <small> · tu voto</small>}</span>
@@ -148,7 +149,7 @@ export function MvpWinner({ partido, votacion }) {
     finally { setCompartiendo(false) }
   }
   return (
-    <div className="mvp-winner">
+    <div {...bajaProps(j, 'mvp-winner')}>
       <PlayerAvatar jugador={j} size={68} />
       <div style={{ minWidth: 0 }}>
         <span className="mvp-winner__tag">MVP · {partido.amistoso ? 'Amistoso' : `Jornada ${partido.jornada}`}</span>
