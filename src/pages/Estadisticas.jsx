@@ -5,7 +5,6 @@ import { COMPETITION } from '../config/club'
 import { splitName, POS_CORTA, enPlantilla } from '../lib/players'
 import PlayerAvatar from '../components/PlayerAvatar'
 import AppLink from '../components/AppLink'
-import NotaBajas from '../components/NotaBajas'
 import Icon from '../components/Icon'
 import { StatIcon } from '../components/EventIcons'
 import { ShirtSvg } from '../components/Camiseta'
@@ -42,7 +41,7 @@ function LeaderCard({ k, lista }) {
   const empatados = lista.filter((x) => x[k] === j[k]).length - 1
   const { first, last } = splitName(j.nombre)
   return (
-    <AppLink to={`/jugadores/${j.id}`} {...bajaProps(j, 'leader-card')} aria-label={`${s.lider}: ${j.nombre}${esBaja(j) ? ' (ya no está en el club)' : ''}, ${valor(j, k)} ${s.label.toLowerCase()}`}>
+    <AppLink to={`/jugadores/${j.id}`} className="leader-card" aria-label={`${s.lider}: ${j.nombre}, ${valor(j, k)} ${s.label.toLowerCase()}`}>
       <div className="player-card__media" aria-hidden="true">
         {j.dorsal != null && <span className="player-card__ghost">{j.dorsal}</span>}
         {j.foto_url
@@ -70,7 +69,7 @@ function Podio({ k, top }) {
       {orden.map((j) => {
         const pos = top.indexOf(j) + 1
         return (
-          <li key={j.id} {...bajaProps(j, `podium__step podium__step--${pos}`)}>
+          <li key={j.id} className={`podium__step podium__step--${pos}`}>
             <AppLink to={`/jugadores/${j.id}`} className="podium__link" aria-label={`${pos}º ${j.nombre}: ${valor(j, k)} ${stat(k).label.toLowerCase()}`}>
               <span className="podium__avatar"><PlayerAvatar jugador={j} size={pos === 1 ? 76 : 60} /></span>
               <span className="podium__name">{splitName(j.nombre).last}</span>
@@ -154,7 +153,7 @@ export default function Estadisticas() {
                   <ol className="rank-list" start={lista.length >= 3 ? 4 : 1}>
                     {lista.slice(lista.length >= 3 ? 3 : 0).map((j, i) => (
                       <li key={j.id}>
-                        <AppLink to={`/jugadores/${j.id}`} {...bajaProps(j, 'rank-row')} aria-label={`${j.nombre}${esBaja(j) ? ' (ya no está en el club)' : ''}: ${valor(j, tab)} ${stat(tab).label.toLowerCase()}. Ver ficha`}>
+                        <AppLink to={`/jugadores/${j.id}`} className="rank-row" aria-label={`${j.nombre}: ${valor(j, tab)} ${stat(tab).label.toLowerCase()}. Ver ficha`}>
                           <span className="rank-row__pos" aria-hidden="true">{i + (lista.length >= 3 ? 4 : 1)}</span>
                           <PlayerAvatar jugador={j} size={36} />
                           <span className="rank-row__who" aria-hidden="true">
@@ -194,7 +193,7 @@ export default function Estadisticas() {
                   </thead>
                   <tbody>
                     {tabla.map((j) => (
-                      <tr key={j.id} {...bajaProps(j)}>
+                      <tr key={j.id}>
                         <th scope="row" className="stats-table__player">
                           <AppLink to={`/jugadores/${j.id}`}>
                             <PlayerAvatar jugador={j} size={28} />
@@ -207,7 +206,6 @@ export default function Estadisticas() {
                   </tbody>
                 </table>
               </div>
-              <NotaBajas jugadores={tabla} />
             </section>
           </div>
         </>
