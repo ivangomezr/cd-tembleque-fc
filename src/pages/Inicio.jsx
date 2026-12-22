@@ -73,7 +73,7 @@ function SeasonStats({ fila, totalEquipos }) {
   const jugados = fila?.pj || 0
   const stats = [
     { k: 'pos', label: 'Posición', value: jugados ? `${fila.pos}º` : '–', sub: totalEquipos > 1 ? `de ${totalEquipos} equipos` : null, main: true },
-    { k: 'pts', label: 'Puntos', value: fila ? fila.pts : '–', sub: jugados ? `${jugados} jugados` : null },
+    { k: 'pts', label: 'Puntos', value: fila ? fila.pts : '–', sub: jugados ? `${jugados} p. jugados` : null },
     { k: 'gf', label: 'Goles a favor', short: 'A favor', value: fila ? fila.gf : '–' },
     { k: 'gc', label: 'Goles en contra', short: 'En contra', value: fila ? fila.gc : '–' },
   ]
@@ -82,8 +82,8 @@ function SeasonStats({ fila, totalEquipos }) {
       <dl className="home-stats" aria-label="Clasificación del club">
         {stats.map((s) => (
           <div key={s.k} className={`home-stat${s.main ? ' home-stat--main' : ''}`}>
-            <dt><span aria-hidden="true">{s.short || s.label}</span><span className="sr-only">{s.label}</span></dt>
-            <dd>{s.value}{s.sub && <small>{s.sub}</small>}</dd>
+            <dt><span aria-hidden="true">{s.short || s.label}</span><span className="sr-only">{s.label}</span>{s.sub && !s.main && <small>{s.sub}</small>}</dt>
+            <dd>{s.value}{s.sub && s.main && <small>{s.sub}</small>}</dd>
           </div>
         ))}
       </dl>
