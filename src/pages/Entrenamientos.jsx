@@ -44,6 +44,13 @@ export default function Entrenamientos() {
   if (auth.status !== 'loading' && !miembro) return <div className="page"><SoloMiembros /></div>
 
   const { columnas, filas, resumen } = rejilla
+  // TOTAL row: players who attended each session (only sessions with a list)
+  const totales = columnas.map((_, i) => {
+    const marcadas = filas.map((f) => f.celdas[i]).filter((v) => v === true || v === false)
+    return marcadas.length ? { si: marcadas.filter((v) => v === true).length, lista: marcadas.length } : null
+  })
+  const conLista = totales.filter(Boolean)
+  const mediaTotal = conLista.length ? Math.round((conLista.reduce((a, t) => a + t.si, 0) / conLista.length) * 10) / 10 : null
   const verMotivos = auth.canSeeTrainingNotes
 
   return (
@@ -126,6 +133,18 @@ export default function Entrenamientos() {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="tr-grid__total">
+                  <th scope="row" className="tr-grid__name">Total</th>
+                  {totales.map((t, i) => (
+                    <td key={columnas[i].id} title={t == null ? 'Sin lista' : `${t.si} de ${t.lista} jugadores`}
+                      aria-label={t == null ? 'Sin lista' : `${t.si} asistieron`}>
+                      {t == null ? '–' : t.si}
+                    </td>
+                  ))}
+                  <td className="tr-grid__pct" title="Media de jugadores por entrenamiento">{mediaTotal == null ? '–' : <><small>Ø</small> {mediaTotal.toLocaleString('es-ES')}</>}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>
