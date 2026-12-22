@@ -7,7 +7,7 @@ import TeamCrest from '../components/TeamCrest'
 import { ResultCard } from '../components/MatchCard'
 import PlayerAvatar from '../components/PlayerAvatar'
 import AppLink from '../components/AppLink'
-import { bajaProps } from '../lib/players'
+import { enPlantilla } from '../lib/players'
 import { useVotacionMvp, MvpVoteSheet, MvpResults, MvpWinner } from '../components/Mvp'
 import { tiempoRestante } from '../lib/mvp'
 import Icon from '../components/Icon'
@@ -288,7 +288,7 @@ function RecentResults({ partidos }) {
 }
 
 function Leaders({ jugadores, campo, titulo, id, ruta, vacio }) {
-  const lista = jugadores.filter((j) => j[campo] > 0).sort((a, b) => b[campo] - a[campo]).slice(0, 4)
+  const lista = jugadores.filter((j) => enPlantilla(j) && j[campo] > 0).sort((a, b) => b[campo] - a[campo]).slice(0, 4)
   const max = Math.max(1, ...lista.map((j) => j[campo]))
   return (
     <section className="card anim-fade-up anim-delay-4" aria-labelledby={id}>
@@ -299,7 +299,7 @@ function Leaders({ jugadores, campo, titulo, id, ruta, vacio }) {
       {!lista.length ? <p style={{ color: 'var(--home-muted)' }}>{vacio}</p> : (
         <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {lista.map((j, i) => (
-            <li key={j.id} {...bajaProps(j, 'scorer')}>
+            <li key={j.id} className="scorer">
               <span style={{ fontFamily: 'Bebas Neue', fontSize: 18, minWidth: 18, textAlign: 'center', color: i === 0 ? 'var(--accent)' : 'var(--home-muted)' }}>{i + 1}</span>
               <Avatar jugador={j} />
               <div style={{ flex: 1, minWidth: 0 }}>

@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../hooks/useStore'
 import { useAuth } from '../hooks/useAuth'
 import { playerTotals, fmtMin } from '../lib/playerTotals'
-import { ESTADOS, POS_CLASS, CAPITANIA, byDorsal, splitName, playerMatchLog, rankIn, esBaja, textoBaja } from '../lib/players'
+import { ESTADOS, POS_CLASS, CAPITANIA, byDorsal, splitName, playerMatchLog, rankIn, esBaja, textoBaja, enEquipoEl, enPlantilla } from '../lib/players'
 import { ShirtSvg } from '../components/Camiseta'
 import TeamCrest from '../components/TeamCrest'
 import PlayerEditSheet from '../components/PlayerEditSheet'
@@ -40,9 +40,12 @@ export default function JugadorDetalle() {
   const [historial, setHistorial] = useState(null)
 
   const jugadorId = Number(id)
-  const totales = useMemo(() => playerTotals(jugadores, stats, partidos), [jugadores, stats, partidos])
+  // A player who left only counts the matches before the day he left
+  const ficha = jugadores.find((x) => x.id === jugadorId)
+  const susPartidos = useMemo(() => partidos.filter((p) => enEquipoEl(ficha, p.fecha)), [partidos, ficha])
+  const totales = useMemo(() => playerTotals(jugadores.filter((x) => enPlantilla(x) || x.id === jugadorId), stats, susPartidos), [jugadores, stats, susPartidos, jugadorId])
   const j = totales.find((x) => x.id === jugadorId)
-  const log = useMemo(() => playerMatchLog(jugadorId, partidos, stats), [jugadorId, partidos, stats])
+  const log = useMemo(() => playerMatchLog(jugadorId, susPartidos, stats), [jugadorId, susPartidos, stats])
   const plantilla = useMemo(() => jugadores.filter((x) => x.activo !== false).sort(byDorsal), [jugadores])
   const idx = plantilla.findIndex((x) => x.id === jugadorId)
   const prev = idx > 0 ? plantilla[idx - 1] : null
@@ -90,8 +93,8 @@ export default function JugadorDetalle() {
   const rankings = [
     ['goles', 'en goles'], ['asistencias', 'en asistencias'], ['minutos', 'en minutos'],
     ...(esPortero ? [['paradas', 'en paradas']] : []),
-  ].map(([k, l]) => ({ k, l, pos: rankIn(totales, jugadorId, k) })).filter((r) => r.pos && r.pos <= 3) // podium only
-  const jornadasLiga = partidos.filter((p) => p.jugado && !p.amistoso).length
+  ].map(([k, l]) => ({ k, l, pos: esBaja(j) ? null : rankIn(totales, jugadorId, k) })).filter((r) => r.pos && r.pos <= 3) // podium only
+  const jornadasLiga = susPartidos.filter((p) => p.jugado && !p.amistoso).length
 
   return (
     <div className={`page player anim-fade${isMember ? ' player--tabs' : ''}`}>

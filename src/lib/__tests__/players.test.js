@@ -66,7 +66,7 @@ describe('capitanes', () => {
 
 describe('jugadores que ya no están en el club', () => {
   it('se reconocen y se describen', async () => {
-    const { esBaja, enPlantilla, textoBaja, bajaProps } = await import('../players')
+    const { esBaja, enPlantilla, textoBaja, bajaProps, enEquipoEl } = await import('../players')
     const fuera = { id: 9, nombre: 'Kiran', activo: false, baja_fecha: '2026-12-22' }
     const dentro = { id: 8, nombre: 'Marcos', activo: true }
     expect(esBaja(fuera)).toBe(true)
@@ -80,5 +80,11 @@ describe('jugadores que ya no están en el club', () => {
     expect(bajaProps(fuera, 'scorer')).toEqual({ className: 'scorer is-baja', title: 'Ya no está en el club (desde el 22 de diciembre de 2026)' })
     expect(bajaProps(dentro, 'scorer')).toEqual({ className: 'scorer' })
     expect(bajaProps(dentro)).toEqual({})
+    // En el equipo hasta el día anterior a la baja
+    expect(enEquipoEl(fuera, '2026-12-21')).toBe(true)
+    expect(enEquipoEl(fuera, '2026-12-22')).toBe(false)
+    expect(enEquipoEl(fuera, '2027-01-03T17:00:00')).toBe(false)
+    expect(enEquipoEl(dentro, '2030-01-01')).toBe(true)
+    expect(enEquipoEl({ ...fuera, baja_fecha: null }, '2030-01-01')).toBe(true)
   })
 })
